@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eff0ec">
-  <title>BS PELUQUERÍA</title>
+  <title>BS BARBER</title>
   <style>
     :root {
       color-scheme: light;
@@ -42,18 +42,21 @@
     .button:hover { background: #badba9; text-decoration: none; }
     .button:disabled, .button[aria-disabled="true"] { background: #e5e9e1; color: var(--muted); }
     .button[aria-disabled="true"] { cursor: default; }
-    .hero { display: grid; grid-template-columns: 1fr 1.07fr; gap: 28px; align-items: center; padding-block: 35px 36px; }
-    .hero > div { container-type: inline-size; }
-    h1 { font: 950 clamp(2rem, 6.1vw, 6.3rem)/.84 var(--display); font-size: clamp(2rem, 15cqi, 6.3rem); letter-spacing: -.095em; }
-    h1 span { display: block; }
-    .hero .button { margin-top: 30px; }
-    .hero-photo { position: relative; display: grid; place-items: center; min-height: 370px; overflow: hidden; border-radius: var(--radius); background: radial-gradient(ellipse at 75% 22%, #4f6655, transparent 62%), linear-gradient(135deg, #1d2921, var(--photo)); }
-    .hero-photo::before { content: ""; position: absolute; inset: 14px; border: 1px solid #e8f1e24a; border-radius: 13px; pointer-events: none; }
-    .hero-photo.has-image::before { display: none; }
-    .hero-photo img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
-    .photo-placeholder { position: relative; display: grid; justify-items: center; gap: 8px; padding: 25px; color: #edf4e9; text-align: center; }
-    .scissors { font-size: 4rem; line-height: 1; color: var(--green); }
-    .photo-placeholder small { font-size: .8rem; color: #d7e2d4; }
+    .hero {
+      display: grid;
+      place-items: center;
+      min-height: clamp(300px, 52vw, 600px);
+      padding: 48px 16px;
+      background: linear-gradient(#0003, #0003), url("./Banner.jpg") center / cover no-repeat, #171717;
+      color: #fff;
+      text-align: center;
+    }
+    .hero h1 {
+      font: 950 clamp(2.75rem, 11vw, 8rem)/.95 var(--display);
+      letter-spacing: -.075em;
+      text-shadow: 0 2px 18px #000b;
+    }
+    .hero .button { margin-top: clamp(17px, 4vw, 30px); }
     .info { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
     .card { padding: clamp(19px, 3vw, 30px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
     .info .card { min-height: 140px; }
@@ -96,18 +99,12 @@
 
     @media (max-width: 850px) {
       .wrap { width: calc(100% - 44px); }
-      .hero-photo { min-height: 315px; }
     }
     @media (max-width: 650px) {
       .wrap { width: calc(100% - 32px); }
       .bar-inner { min-height: 60px; }
       nav a:not(.button) { display: none; }
-      .hero, .info, .booking-grid, .footer-grid { grid-template-columns: minmax(0, 1fr); }
-      .hero { gap: 22px; padding-block: 25px; }
-      h1 { font-size: clamp(2rem, 11vw, 4.8rem); font-size: clamp(2rem, 12.5cqi, 4.8rem); letter-spacing: -.075em; }
-      h1 span { display: inline; }
-      .hero .button { margin-top: 17px; }
-      .hero-photo { min-height: 220px; }
+      .info, .booking-grid, .footer-grid { grid-template-columns: minmax(0, 1fr); }
       .info { gap: 12px; }
       .info .card { min-height: auto; }
       .booking { margin-block: 19px 28px; }
@@ -123,7 +120,7 @@
   <header>
     <div class="bar">
       <div class="wrap bar-inner">
-        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS PELUQUERÍA</a>
+        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
         <nav aria-label="Navegación principal">
           <a href="#horarios">Horarios y precios</a>
           <a href="#contacto">Contacto</a>
@@ -131,19 +128,11 @@
         </nav>
       </div>
     </div>
-    <div class="wrap hero">
+    <div class="hero">
       <div>
-        <h1><span>BS</span> <span>PELUQUERÍA</span></h1>
+        <h1>BS BARBER</h1>
         <a class="button" href="#reservas">Reservar cita <span aria-hidden="true">↗</span></a>
       </div>
-      <figure class="hero-photo" id="photo">
-        <img id="photo-image" alt="Bruno cortando el pelo" hidden>
-        <figcaption class="photo-placeholder" id="photo-placeholder">
-          <span class="scissors" aria-hidden="true">✂</span>
-          <strong>Foto de Bruno cortando el pelo</strong>
-          <small>Pendiente de añadir</small>
-        </figcaption>
-      </figure>
     </div>
   </header>
 
@@ -198,7 +187,7 @@
     <div class="wrap footer-grid">
       <div class="map">
         <div class="map-placeholder" id="map-placeholder"><p>Mapa pendiente de ubicación</p></div>
-        <iframe id="map-frame" title="Ubicación de BS PELUQUERÍA en Google Maps" loading="lazy"
+        <iframe id="map-frame" title="Ubicación de BS BARBER en Google Maps" loading="lazy"
           referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
       </div>
       <section aria-labelledby="contact-title">
@@ -224,7 +213,6 @@
     // mapa es la URL del mapa integrado de Google Maps.
     const servicioCorte = "Corte de pelo";
     const barberia = {
-      foto: "",
       horarios: [["Viernes a domingo", "10:00–21:00 h"]],
       precios: [[servicioCorte, "10 €"]],
       huecos: {},
@@ -257,15 +245,6 @@
     showRows("footer-schedule-list", "footer-schedule-note", barberia.horarios);
     showRows("prices-list", "prices-note", barberia.precios);
 
-    if (barberia.foto) {
-      const photo = byId("photo-image");
-      photo.addEventListener("load", () => {
-        photo.hidden = false;
-        byId("photo-placeholder").hidden = true;
-        byId("photo").classList.add("has-image");
-      });
-      photo.src = barberia.foto;
-    }
     if (barberia.direccion) {
       byId("address").textContent = barberia.direccion;
       const directions = byId("directions");
