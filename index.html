@@ -45,8 +45,8 @@
     .hero {
       display: grid;
       place-items: center;
-      min-height: clamp(300px, 52vw, 600px);
-      padding: 48px 16px;
+      min-height: clamp(165px, 28vw, 320px);
+      padding: 24px 16px;
       background: linear-gradient(#0003, #0003), url("./Banner.jpg") center / cover no-repeat, #171717;
       color: #fff;
       text-align: center;
@@ -66,6 +66,7 @@
     .info p, .info dl { margin-top: 12px; }
     .data-row { display: flex; justify-content: space-between; gap: 14px; padding-block: 7px; border-bottom: 1px solid var(--line); }
     .data-row dd { text-align: right; }
+    .hero { margin-bottom: 29px; }
     .booking { margin-block: 29px 40px; }
     .booking > header { margin-bottom: 21px; }
     .booking-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 22px; }
@@ -107,6 +108,7 @@
       .info, .booking-grid, .footer-grid { grid-template-columns: minmax(0, 1fr); }
       .info { gap: 12px; }
       .info .card { min-height: auto; }
+      .hero { margin-bottom: 19px; }
       .booking { margin-block: 19px 28px; }
       .booking-grid { gap: 15px; }
       .calendar-grid { gap: 3px; }
