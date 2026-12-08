@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eff0ec">
-  <title>BS BARBER</title>
+  <title>BS PELUQUERÍA</title>
   <style>
     :root {
       color-scheme: light;
@@ -43,7 +43,8 @@
     .button:disabled, .button[aria-disabled="true"] { background: #e5e9e1; color: var(--muted); }
     .button[aria-disabled="true"] { cursor: default; }
     .hero { display: grid; grid-template-columns: 1fr 1.07fr; gap: 28px; align-items: center; padding-block: 35px 36px; }
-    h1 { font: 950 clamp(4rem, 9.2vw, 8.6rem)/.84 var(--display); letter-spacing: -.095em; }
+    .hero > div { container-type: inline-size; }
+    h1 { font: 950 clamp(2rem, 6.1vw, 6.3rem)/.84 var(--display); font-size: clamp(2rem, 15cqi, 6.3rem); letter-spacing: -.095em; }
     h1 span { display: block; }
     .hero .button { margin-top: 30px; }
     .hero-photo { position: relative; display: grid; place-items: center; min-height: 370px; overflow: hidden; border-radius: var(--radius); background: radial-gradient(ellipse at 75% 22%, #4f6655, transparent 62%), linear-gradient(135deg, #1d2921, var(--photo)); }
@@ -103,7 +104,7 @@
       nav a:not(.button) { display: none; }
       .hero, .info, .booking-grid, .footer-grid { grid-template-columns: minmax(0, 1fr); }
       .hero { gap: 22px; padding-block: 25px; }
-      h1 { font-size: clamp(2.85rem, 13.3vw, 5.2rem); letter-spacing: -.075em; }
+      h1 { font-size: clamp(2rem, 11vw, 4.8rem); font-size: clamp(2rem, 12.5cqi, 4.8rem); letter-spacing: -.075em; }
       h1 span { display: inline; }
       .hero .button { margin-top: 17px; }
       .hero-photo { min-height: 220px; }
@@ -122,7 +123,7 @@
   <header>
     <div class="bar">
       <div class="wrap bar-inner">
-        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
+        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS PELUQUERÍA</a>
         <nav aria-label="Navegación principal">
           <a href="#horarios">Horarios y precios</a>
           <a href="#contacto">Contacto</a>
@@ -132,7 +133,7 @@
     </div>
     <div class="wrap hero">
       <div>
-        <h1><span>BS</span> <span>BARBER</span></h1>
+        <h1><span>BS</span> <span>PELUQUERÍA</span></h1>
         <a class="button" href="#reservas">Reservar cita <span aria-hidden="true">↗</span></a>
       </div>
       <figure class="hero-photo" id="photo">
@@ -197,7 +198,7 @@
     <div class="wrap footer-grid">
       <div class="map">
         <div class="map-placeholder" id="map-placeholder"><p>Mapa pendiente de ubicación</p></div>
-        <iframe id="map-frame" title="Ubicación de BS BARBER en Google Maps" loading="lazy"
+        <iframe id="map-frame" title="Ubicación de BS PELUQUERÍA en Google Maps" loading="lazy"
           referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
       </div>
       <section aria-labelledby="contact-title">
@@ -220,17 +221,17 @@
     // horarios y precios admiten pares de textos: [día o periodo, horario] y [servicio, precio].
     // huecos guarda las horas de cada fecha (YYYY-MM-DD) como una lista de textos HH:MM.
     // whatsapp es el número autorizado para reservas, con prefijo internacional.
-    // mapa debe ser la URL de inserción que ofrece Google Maps en «Compartir».
+    // mapa es la URL del mapa integrado de Google Maps.
     const servicioCorte = "Corte de pelo";
     const barberia = {
       foto: "",
-      horarios: [],
+      horarios: [["Viernes a domingo", "10:00–21:00 h"]],
       precios: [[servicioCorte, "10 €"]],
       huecos: {},
-      direccion: "",
-      telefono: "",
+      direccion: "Carrer Salvador Lluch, 14, Gavà",
+      telefono: "607 53 73 37",
       whatsapp: "",
-      mapa: ""
+      mapa: "https://maps.google.com/maps?hl=es&z=17&output=embed&q=Carrer%20Salvador%20Lluch%2C%2014%2C%20Gav%C3%A0"
     };
 
     const byId = (id) => document.getElementById(id);
