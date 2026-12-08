@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eff0ec">
+  <title>BS BARBER</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --base: #eff0ec;
+      --paper: #fafbf7;
+      --ink: #1b221c;
+      --muted: #4f5c50;
+      --green: #cde7bc;
+      --green-soft: #e8f1e2;
+      --deep: #2e5536;
+      --line: #d7dfd3;
+      --photo: #26352c;
+      --radius: 22px;
+      --body: "Aptos", "Segoe UI", system-ui, sans-serif;
+      --display: "Arial Black", "Aptos Display", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--base); color: var(--ink); font: 1rem/1.5 var(--body); }
+    [hidden] { display: none !important; }
+    h1, h2, h3, p, dl, dd, figure { margin: 0; }
+    a { color: inherit; }
+    button { font: inherit; cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 3px solid var(--deep); outline-offset: 3px; }
+    .wrap { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
+    .bar { border-bottom: 1px solid var(--line); }
+    .bar-inner { min-height: 76px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .brand { display: flex; gap: 10px; align-items: center; text-decoration: none; font-weight: 850; letter-spacing: .04em; }
+    .brand-mark { display: grid; place-items: center; width: 36px; aspect-ratio: 1; background: var(--green); border-radius: 50%; font-size: .75rem; letter-spacing: -.03em; }
+    nav { display: flex; align-items: center; gap: clamp(14px, 3vw, 36px); }
+    nav a { text-decoration: none; font-size: .875rem; font-weight: 650; }
+    nav a:hover { text-decoration: underline; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 10px 19px; border: 1px solid transparent; border-radius: 9px; background: var(--green); color: var(--ink); text-align: center; text-decoration: none; font-weight: 750; }
+    .button:hover { background: #badba9; text-decoration: none; }
+    .button:disabled, .button[aria-disabled="true"] { background: #e5e9e1; color: var(--muted); }
+    .button[aria-disabled="true"] { cursor: default; }
+    .hero { display: grid; grid-template-columns: 1fr 1.07fr; gap: 28px; align-items: center; padding-block: 35px 36px; }
+    h1 { font: 950 clamp(4rem, 9.2vw, 8.6rem)/.84 var(--display); letter-spacing: -.095em; }
+    h1 span { display: block; }
+    .hero .button { margin-top: 30px; }
+    .hero-photo { position: relative; display: grid; place-items: center; min-height: 370px; overflow: hidden; border-radius: var(--radius); background: radial-gradient(ellipse at 75% 22%, #4f6655, transparent 62%), linear-gradient(135deg, #1d2921, var(--photo)); }
+    .hero-photo::before { content: ""; position: absolute; inset: 14px; border: 1px solid #e8f1e24a; border-radius: 13px; pointer-events: none; }
+    .hero-photo.has-image::before { display: none; }
+    .hero-photo img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+    .photo-placeholder { position: relative; display: grid; justify-items: center; gap: 8px; padding: 25px; color: #edf4e9; text-align: center; }
+    .scissors { font-size: 4rem; line-height: 1; color: var(--green); }
+    .photo-placeholder small { font-size: .8rem; color: #d7e2d4; }
+    .info { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .card { padding: clamp(19px, 3vw, 30px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+    .info .card { min-height: 140px; }
+    h2 { color: var(--deep); font-size: clamp(1.55rem, 3.2vw, 2.45rem); line-height: 1.1; letter-spacing: -.045em; overflow-wrap: anywhere; }
+    .info h2 { font-size: clamp(1.45rem, 2.7vw, 2rem); }
+    .muted { color: var(--muted); }
+    .info p, .info dl { margin-top: 12px; }
+    .data-row { display: flex; justify-content: space-between; gap: 14px; padding-block: 7px; border-bottom: 1px solid var(--line); }
+    .data-row dd { text-align: right; }
+    .booking { margin-block: 29px 40px; }
+    .booking > header { margin-bottom: 21px; }
+    .booking-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 22px; }
+    .calendar { min-width: 0; }
+    .calendar-header { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 5px; margin-bottom: 12px; }
+    .calendar-header h3 { text-align: center; font-size: clamp(.95rem, 2vw, 1.125rem); }
+    .arrow { min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--deep); font-size: 1.25rem; }
+    .arrow:hover:not(:disabled) { background: var(--green-soft); }
+    .arrow:disabled { color: #787f77; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .weekday { text-align: center; padding-block: 3px; color: var(--muted); font-size: .75rem; font-weight: 700; }
+    .day { min-width: 0; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--green-soft); color: var(--deep); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .day:hover:not(:disabled), .day[aria-pressed="true"] { background: var(--green); border-color: var(--deep); }
+    .day[aria-current="date"] { text-decoration: underline; text-underline-offset: 4px; }
+    .day:disabled { background: transparent; color: var(--muted); font-weight: 400; }
+    .appointment { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border-radius: 15px; background: var(--green-soft); overflow-wrap: anywhere; }
+    .appointment h3 { font-size: 1.2rem; }
+    .time-field { display: grid; gap: 5px; width: min(100%, 220px); font-weight: 650; }
+    .time-field select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
+    .appointment .button { margin-top: auto; }
+    footer { padding-block: 30px 42px; border-top: 1px solid var(--line); }
+    .footer-grid { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(20px, 4vw, 44px); }
+    .map-placeholder { display: grid; place-items: center; overflow: hidden; min-height: 255px; padding: 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: repeating-linear-gradient(35deg, transparent 0 42px, #fafbf7 43px 47px, transparent 48px 83px), repeating-linear-gradient(117deg, #e5ebe0 0 57px, #f8faf5 58px 63px, #e5ebe0 64px 105px); }
+    .map-placeholder p { padding: 10px 14px; border-radius: 8px; background: var(--paper); color: var(--deep); font-weight: 700; }
+    .map iframe { display: block; width: 100%; height: 255px; border: 1px solid var(--line); border-radius: var(--radius); }
+    .contact { margin-top: 12px; }
+    .contact dt { font-weight: 750; }
+    .contact dd { margin-bottom: 9px; color: var(--muted); overflow-wrap: anywhere; }
+    .contact dd dl { margin-bottom: 0; }
+    .map-link { margin-top: 5px; }
+
+    @media (max-width: 850px) {
+      .wrap { width: calc(100% - 44px); }
+      .hero-photo { min-height: 315px; }
+    }
+    @media (max-width: 650px) {
+      .wrap { width: calc(100% - 32px); }
+      .bar-inner { min-height: 60px; }
+      nav a:not(.button) { display: none; }
+      .hero, .info, .booking-grid, .footer-grid { grid-template-columns: minmax(0, 1fr); }
+      .hero { gap: 22px; padding-block: 25px; }
+      h1 { font-size: clamp(2.85rem, 13.3vw, 5.2rem); letter-spacing: -.075em; }
+      h1 span { display: inline; }
+      .hero .button { margin-top: 17px; }
+      .hero-photo { min-height: 220px; }
+      .info { gap: 12px; }
+      .info .card { min-height: auto; }
+      .booking { margin-block: 19px 28px; }
+      .booking-grid { gap: 15px; }
+      .calendar-grid { gap: 3px; }
+      .appointment { padding: 14px; }
+      footer { padding-block: 25px; }
+      .map-placeholder, .map iframe { min-height: 200px; height: 200px; }
+    }
+  </style>
+</head>
+<body id="inicio">
+  <header>
+    <div class="bar">
+      <div class="wrap bar-inner">
+        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
+        <nav aria-label="Navegación principal">
+          <a href="#horarios">Horarios y precios</a>
+          <a href="#contacto">Contacto</a>
+          <a class="button" href="#reservas">Reservar <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </div>
+    <div class="wrap hero">
+      <div>
+        <h1><span>BS</span> <span>BARBER</span></h1>
+        <a class="button" href="#reservas">Reservar cita <span aria-hidden="true">↗</span></a>
+      </div>
+      <figure class="hero-photo" id="photo">
+        <img id="photo-image" alt="Bruno cortando el pelo" hidden>
+        <figcaption class="photo-placeholder" id="photo-placeholder">
+          <span class="scissors" aria-hidden="true">✂</span>
+          <strong>Foto de Bruno cortando el pelo</strong>
+          <small>Pendiente de añadir</small>
+        </figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="info" id="horarios">
+      <section class="card" aria-labelledby="schedule-title">
+        <h2 id="schedule-title">Horarios disponibles</h2>
+        <p class="muted" id="schedule-note">Horarios pendientes de publicar.</p>
+        <dl id="schedule-list" hidden></dl>
+      </section>
+      <section class="card" aria-labelledby="prices-title">
+        <h2 id="prices-title">Servicios y precios</h2>
+        <p class="muted" id="prices-note">Servicios y precios pendientes de publicar.</p>
+        <dl id="prices-list" hidden></dl>
+      </section>
+    </div>
+
+    <section class="card booking" id="reservas" aria-labelledby="booking-title">
+      <header><h2 id="booking-title">Reserva tu cita</h2></header>
+      <div class="booking-grid">
+        <div class="calendar">
+          <div class="calendar-header">
+            <button type="button" class="arrow" id="previous" aria-label="Mes anterior">‹</button>
+            <h3 id="month" aria-live="polite"></h3>
+            <button type="button" class="arrow" id="next" aria-label="Mes siguiente">›</button>
+          </div>
+          <div class="calendar-grid" aria-hidden="true">
+            <span class="weekday">Lun</span><span class="weekday">Mar</span><span class="weekday">Mié</span>
+            <span class="weekday">Jue</span><span class="weekday">Vie</span><span class="weekday">Sáb</span>
+            <span class="weekday">Dom</span>
+          </div>
+          <div class="calendar-grid" id="days" role="group" aria-labelledby="month"></div>
+        </div>
+        <div class="appointment">
+          <h3>Solicita una cita</h3>
+          <p class="muted" id="booking-status" aria-live="polite">Selecciona un día en el calendario.</p>
+          <label class="time-field" id="time-field" hidden>
+            Hora
+            <select id="booking-time" autocomplete="off"></select>
+          </label>
+          <p class="muted">Bruno te confirmará la cita por WhatsApp.</p>
+          <a class="button" id="booking-whatsapp" role="link" aria-disabled="true"
+            target="_blank" rel="noopener noreferrer">Solicitar por WhatsApp <span aria-hidden="true">↗</span></a>
+          <p class="muted" id="whatsapp-note">WhatsApp pendiente de activar.</p>
+        </div>
+      </div>
+      <noscript><p class="muted">Activa JavaScript para consultar el calendario.</p></noscript>
+    </section>
+  </main>
+
+  <footer id="contacto">
+    <div class="wrap footer-grid">
+      <div class="map">
+        <div class="map-placeholder" id="map-placeholder"><p>Mapa pendiente de ubicación</p></div>
+        <iframe id="map-frame" title="Ubicación de BS BARBER en Google Maps" loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+      </div>
+      <section aria-labelledby="contact-title">
+        <h2 id="contact-title">Ubicación y contacto</h2>
+        <dl class="contact">
+          <dt>Dirección</dt><dd id="address">Pendiente de publicar.</dd>
+          <dt>Horario</dt><dd id="footer-schedule">
+            <span id="footer-schedule-note">Pendiente de publicar.</span>
+            <dl id="footer-schedule-list" hidden></dl>
+          </dd>
+          <dt>Teléfono</dt><dd id="phone">Pendiente de publicar.</dd>
+        </dl>
+        <a class="button map-link" id="directions" aria-disabled="true">Abrir en Google Maps <span aria-hidden="true">↗</span></a>
+      </section>
+    </div>
+  </footer>
+
+  <script>
+    // Rellena estos campos con los datos que Bruno quiera publicar.
+    // horarios y precios admiten pares de textos: [día o periodo, horario] y [servicio, precio].
+    // huecos guarda las horas de cada fecha (YYYY-MM-DD) como una lista de textos HH:MM.
+    // whatsapp es el número autorizado para reservas, con prefijo internacional.
+    // mapa debe ser la URL de inserción que ofrece Google Maps en «Compartir».
+    const servicioCorte = "Corte de pelo";
+    const barberia = {
+      foto: "",
+      horarios: [],
+      precios: [[servicioCorte, "10 €"]],
+      huecos: {},
+      direccion: "",
+      telefono: "",
+      whatsapp: "",
+      mapa: ""
+    };
+
+    const byId = (id) => document.getElementById(id);
+
+    function showRows(listId, noteId, rows) {
+      if (!rows.length) return;
+      const list = byId(listId);
+      for (const [label, value] of rows) {
+        const row = document.createElement("div");
+        row.className = "data-row";
+        const term = document.createElement("dt");
+        const description = document.createElement("dd");
+        term.textContent = label;
+        description.textContent = value;
+        row.append(term, description);
+        list.append(row);
+      }
+      list.hidden = false;
+      byId(noteId).hidden = true;
+    }
+
+    showRows("schedule-list", "schedule-note", barberia.horarios);
+    showRows("footer-schedule-list", "footer-schedule-note", barberia.horarios);
+    showRows("prices-list", "prices-note", barberia.precios);
+
+    if (barberia.foto) {
+      const photo = byId("photo-image");
+      photo.addEventListener("load", () => {
+        photo.hidden = false;
+        byId("photo-placeholder").hidden = true;
+        byId("photo").classList.add("has-image");
+      });
+      photo.src = barberia.foto;
+    }
+    if (barberia.direccion) {
+      byId("address").textContent = barberia.direccion;
+      const directions = byId("directions");
+      directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(barberia.direccion);
+      directions.target = "_blank";
+      directions.rel = "noopener noreferrer";
+      directions.removeAttribute("aria-disabled");
+    }
+    if (barberia.telefono) {
+      const phone = document.createElement("a");
+      phone.href = "tel:" + barberia.telefono.replace(/[^+\d]/g, "");
+      phone.textContent = barberia.telefono;
+      byId("phone").replaceChildren(phone);
+    }
+    if (barberia.mapa) {
+      const map = byId("map-frame");
+      map.src = barberia.mapa;
+      map.hidden = false;
+      byId("map-placeholder").hidden = true;
+    }
+
+    const madridDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Madrid", year: "numeric", month: "numeric", day: "numeric"
+    });
+    const dateParts = Object.fromEntries(madridDate.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+    const today = new Date(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day));
+    const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const monthFormat = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
+    const dayFormat = new Intl.DateTimeFormat("es-ES", { dateStyle: "full" });
+    const days = byId("days");
+    const previous = byId("previous");
+    const next = byId("next");
+    const month = byId("month");
+    const status = byId("booking-status");
+    const timeField = byId("time-field");
+    const timeSelect = byId("booking-time");
+    const whatsappLink = byId("booking-whatsapp");
+    const whatsappDigits = barberia.whatsapp.replace(/\D/g, "");
+    const whatsappReady = /^[1-9]\d{6,14}$/.test(whatsappDigits);
+    byId("whatsapp-note").hidden = whatsappReady;
+    let visibleMonth = firstMonth;
+    let selectedDay = null;
+
+    function capitalize(text) {
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function dateKey(date) {
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${date.getFullYear()}-${month}-${day}`;
+    }
+
+    function updateWhatsappLink() {
+      if (!whatsappReady || !selectedDay || (!timeField.hidden && !timeSelect.value)) {
+        whatsappLink.removeAttribute("href");
+        whatsappLink.setAttribute("aria-disabled", "true");
+        return;
+      }
+
+      const date = dayFormat.format(selectedDay);
+      const time = timeField.hidden ? "" : ` a las ${timeSelect.value}`;
+      const question = time ? "¿Me puedes confirmar si está disponible?" : "¿Qué horas tienes disponibles ese día?";
+      const message = `¡Hola, Bruno! Me gustaría reservar un ${servicioCorte.toLowerCase()} el ${date}${time}. ${question} Gracias.`;
+      whatsappLink.href = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(message)}`;
+      whatsappLink.removeAttribute("aria-disabled");
+    }
+
+    function renderAppointment() {
+      const hours = selectedDay ? barberia.huecos[dateKey(selectedDay)] ?? [] : [];
+      timeSelect.replaceChildren();
+      timeField.hidden = hours.length === 0;
+      if (hours.length) {
+        const placeholder = new Option("Selecciona una hora", "", true, true);
+        placeholder.disabled = true;
+        timeSelect.append(placeholder, ...hours.map(hour => new Option(hour, hour)));
+      }
+
+      if (selectedDay) {
+        const dateLabel = capitalize(dayFormat.format(selectedDay));
+        status.textContent = hours.length
+          ? `${dateLabel}. Elige una hora para solicitarla.`
+          : `${dateLabel}. Consulta las horas disponibles por WhatsApp.`;
+      } else {
+        status.textContent = "Selecciona un día en el calendario.";
+      }
+      updateWhatsappLink();
+    }
+
+    function renderCalendar() {
+      const year = visibleMonth.getFullYear();
+      const monthIndex = visibleMonth.getMonth();
+      const offset = (visibleMonth.getDay() + 6) % 7;
+      const total = new Date(year, monthIndex + 1, 0).getDate();
+      month.textContent = capitalize(monthFormat.format(visibleMonth));
+      previous.disabled = visibleMonth <= firstMonth;
+      days.replaceChildren();
+      for (let index = 0; index < offset; index++) {
+        const space = document.createElement("span");
+        space.setAttribute("aria-hidden", "true");
+        days.append(space);
+      }
+      for (let number = 1; number <= total; number++) {
+        const date = new Date(year, monthIndex, number);
+        const button = document.createElement("button");
+        button.className = "day";
+        button.type = "button";
+        button.textContent = number;
+        button.setAttribute("aria-label", dayFormat.format(date));
+        button.setAttribute("aria-pressed", String(date.getTime() === selectedDay?.getTime()));
+        if (date.getTime() === today.getTime()) button.setAttribute("aria-current", "date");
+        button.disabled = date < today;
+        button.addEventListener("click", () => {
+          days.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+          selectedDay = date;
+          button.setAttribute("aria-pressed", "true");
+          renderAppointment();
+        });
+        days.append(button);
+      }
+    }
+
+    function changeMonth(offset) {
+      visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1);
+      selectedDay = null;
+      renderCalendar();
+      renderAppointment();
+    }
+
+    previous.addEventListener("click", () => {
+      changeMonth(-1);
+      if (previous.disabled) next.focus();
+    });
+    next.addEventListener("click", () => changeMonth(1));
+    timeSelect.addEventListener("change", updateWhatsappLink);
+    renderCalendar();
+    renderAppointment();
+  </script>
+</body>
+</html>
