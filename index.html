@@ -92,12 +92,14 @@
     .footer-grid { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(20px, 4vw, 44px); }
     .map-placeholder { display: grid; place-items: center; overflow: hidden; min-height: 255px; padding: 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: repeating-linear-gradient(35deg, transparent 0 42px, #18191B 43px 47px, transparent 48px 83px), repeating-linear-gradient(117deg, #212224 0 57px, #424345 58px 63px, #212224 64px 105px); }
     .map-placeholder p { padding: 10px 14px; border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 700; }
-    .map iframe { filter: invert(.9) hue-rotate(180deg) saturate(.65); display: block; width: 100%; height: 255px; border: 1px solid var(--line); border-radius: var(--radius); }
+    .map iframe { display: block; width: 100%; height: 255px; border: 1px solid var(--line); border-radius: var(--radius); }
     .contact { margin-top: 12px; }
     .contact dt { font-weight: 750; }
     .contact dd { margin-bottom: 9px; color: var(--muted); overflow-wrap: anywhere; }
     .contact dd dl { margin-bottom: 0; }
     .map-link { margin-top: 5px; }
+    .map-link[href] { background: #cde7bc; color: #1b221c; }
+    .map-link[href]:hover { background: #badba9; }
 
     @media (max-width: 850px) {
       .wrap { width: calc(100% - 44px); }
