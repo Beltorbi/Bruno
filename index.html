@@ -132,13 +132,14 @@
       .location { background: #07080a44; }
     }
     .gallery { margin-block-start: 29px; }
-    .gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1.5vw, 18px); margin-top: 14px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.5vw, 18px); }
     .gallery-grid img { display: block; width: 100%; aspect-ratio: 1.45; object-fit: cover; object-position: center 47%; border: 1px solid var(--line); border-radius: 12px; }
     .footer-nav { padding-block: 0; border-top: 1px solid var(--line); background: #08090ac9; }
     .footer-nav .bar-inner { flex-wrap: wrap; padding-block: 12px; }
     .footer-nav nav a { display: inline; }
     @media (max-width: 650px) {
       .gallery { margin-block-start: 19px; }
+      .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .gallery-grid img { aspect-ratio: 3 / 4; border-radius: 8px; }
     }
   </style>
@@ -177,12 +178,14 @@
       </section>
     </div>
 
-    <section class="gallery" aria-labelledby="gallery-title">
-      <h2 id="gallery-title">Galería de cortes</h2>
+    <section class="gallery" aria-label="Cortes de Bruno">
       <div class="gallery-grid">
         <img src="./2.jpeg" alt="Corte con degradado visto de perfil izquierdo" loading="lazy" decoding="async">
         <img src="./5.jpeg" alt="Corte rizado con degradado visto desde atrás" loading="lazy" decoding="async">
         <img src="./3.jpeg" alt="Corte con degradado visto de perfil derecho" loading="lazy" decoding="async">
+        <img src="./1.jpeg" alt="Corte rizado visto de perfil derecho" loading="lazy" decoding="async">
+        <img src="./4.jpeg" alt="Corte con degradado en la nuca" loading="lazy" decoding="async">
+        <img src="./6.jpeg" alt="Corte a tijera visto de perfil derecho" loading="lazy" decoding="async">
       </div>
     </section>
 
