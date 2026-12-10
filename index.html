@@ -119,34 +119,15 @@
     }
     html { background: var(--base); }
     body { isolation: isolate; background: transparent; }
-    body::before, body::after {
+    body::before {
       content: "";
       position: fixed;
       z-index: -1;
-      inset: -20px;
+      inset: 0;
       pointer-events: none;
-    }
-    body::before {
-      background:
-        radial-gradient(ellipse at 2% 20%, #f6a2538c 0%, transparent 14%),
-        radial-gradient(ellipse at 30% 56%, #cf864f70 0%, transparent 17%),
-        radial-gradient(ellipse at 9% 92%, #e08b4f80 0%, transparent 18%),
-        linear-gradient(#07080a32, #07080a66),
-        url("./Banner.jpg") 14% center / 350% 110% no-repeat,
-        #12100f;
-      filter: blur(15px);
-    }
-    body::after {
-      background:
-        linear-gradient(90deg, transparent 56%, #07080a35),
-        url("./Banner.jpg") right center / 1600% 110% no-repeat;
-      mask-image: linear-gradient(90deg, transparent 48%, #000 93%);
-      opacity: .78;
-      filter: blur(13px);
+      background: url("./Fondo%20Blur.jpg") center / cover no-repeat;
     }
     @media (max-width: 650px) {
-      body::before { filter: blur(9px); }
-      body::after { mask-image: linear-gradient(90deg, transparent 32%, #000 95%); filter: blur(9px); }
       .card { background: #18191bd4; }
       .location { background: #07080a44; }
     }
