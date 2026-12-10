@@ -42,7 +42,10 @@ async function readDay(date) {
   const result = await get(pathFor(date), { access: "private", useCache: false });
   if (!result) return { slots: temporarySlots(date), cancellations: [], etag: null };
   const { slots, cancellations = [] } = await new Response(result.stream).json();
-  return { slots, cancellations, etag: result.blob.etag };
+  // Blob's read endpoint may prefix the stored version with W/. Writes compare the strong tag.
+  const etag = result.blob.etag?.replace(/^W\//, "");
+  if (!etag) throw new Error("Missing agenda version");
+  return { slots, cancellations, etag };
 }
 
 function writeDay(date, { slots, cancellations, etag }) {
@@ -55,6 +58,7 @@ function writeDay(date, { slots, cancellations, etag }) {
 async function dayChanged(error, date, etag) {
   // A concurrent first write may be reported as a duplicate instead of an ETag mismatch.
   return error instanceof BlobPreconditionFailedError ||
+    /^Vercel Blob: Precondition failed: ETag mismatch\.?$/i.test(error?.message ?? "") ||
     (etag === null && (await readDay(date)).etag !== null);
 }
 
