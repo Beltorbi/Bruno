@@ -11,6 +11,7 @@ const localClock = new Intl.DateTimeFormat("sv-SE", {
 });
 const hourPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const temporarySchedule = { from: "2026-12-11", through: "2026-12-13", opens: 600, closes: 1260, duration: 45 };
 const pathFor = (date) => `agenda/${date}.json`;
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -25,9 +26,21 @@ function isFuture(date, time) {
   return `${date} ${time}` > localClock.format(new Date());
 }
 
+function temporarySlots(date) {
+  const { from, through, opens, closes, duration } = temporarySchedule;
+  if (date < from || date > through) return [];
+  const slots = [];
+  for (let start = opens; start + duration <= closes; start += duration) {
+    const hour = String(Math.floor(start / 60)).padStart(2, "0");
+    const minute = String(start % 60).padStart(2, "0");
+    slots.push({ time: `${hour}:${minute}`, status: "available" });
+  }
+  return slots;
+}
+
 async function readDay(date) {
   const result = await get(pathFor(date), { access: "private", useCache: false });
-  if (!result) return { slots: [], etag: null };
+  if (!result) return { slots: temporarySlots(date), etag: null };
   const { slots } = await new Response(result.stream).json();
   return { slots, etag: result.blob.etag };
 }
@@ -37,6 +50,12 @@ function writeDay(date, slots, etag) {
     access: "private", contentType: "application/json",
     allowOverwrite: Boolean(etag), ...(etag ? { ifMatch: etag } : {})
   });
+}
+
+async function dayChanged(error, date, etag) {
+  // A concurrent first write may be reported as a duplicate instead of an ETag mismatch.
+  return error instanceof BlobPreconditionFailedError ||
+    (etag === null && (await readDay(date)).etag !== null);
 }
 
 function publicSlots(date, slots) {
@@ -100,7 +119,7 @@ export async function POST(request) {
         await writeDay(date, slots, etag);
         return json({ date, time, service }, 201);
       } catch (error) {
-        if (!(error instanceof BlobPreconditionFailedError)) throw error;
+        if (!(await dayChanged(error, date, etag))) throw error;
       }
     }
     const { slots } = await readDay(date);
@@ -134,12 +153,17 @@ export async function PUT(request) {
       if (slot.status === "booked") updated.set(slot.time, slot);
     }
     const sorted = [...updated.values()].sort((a, b) => a.time.localeCompare(b.time));
-    const result = await writeDay(date, sorted, current.etag);
-    return json({ date, slots: sorted, version: result.etag });
-  } catch (error) {
-    if (error instanceof BlobPreconditionFailedError || (version === null && error?.message?.includes("already exists"))) {
-      return json({ error: "La agenda cambió. Vuelve a consultarla." }, 409);
+    let result;
+    try {
+      result = await writeDay(date, sorted, current.etag);
+    } catch (error) {
+      if (await dayChanged(error, date, version)) {
+        return json({ error: "La agenda cambió. Vuelve a consultarla." }, 409);
+      }
+      throw error;
     }
+    return json({ date, slots: sorted, version: result.etag });
+  } catch {
     return json({ error: "No se pudo actualizar la agenda." }, 503);
   }
 }
