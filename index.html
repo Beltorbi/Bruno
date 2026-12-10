@@ -31,7 +31,7 @@
     button:disabled { cursor: default; }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     .wrap { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
-    .bar { background: #08090A; border-bottom: 1px solid var(--line); }
+    .bar { background: #08090ac9; border-bottom: 1px solid var(--line); }
     .bar-inner { min-height: 76px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
     .brand { display: flex; gap: 10px; align-items: center; text-decoration: none; font-weight: 850; letter-spacing: .04em; }
     .brand-mark { display: grid; place-items: center; width: 36px; aspect-ratio: 1; background: var(--accent); color: var(--accent-text); border-radius: 50%; font-size: .75rem; letter-spacing: -.03em; }
@@ -58,7 +58,7 @@
     }
     .hero .button { margin-top: clamp(17px, 4vw, 30px); }
     .info { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .card { padding: clamp(19px, 3vw, 30px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+    .card { padding: clamp(19px, 3vw, 30px); border: 1px solid var(--line); border-radius: var(--radius); background: #18191bee; }
     .info .card { min-height: 140px; }
     h2 { color: var(--ink); font-size: clamp(1.55rem, 3.2vw, 2.45rem); line-height: 1.1; letter-spacing: -.045em; overflow-wrap: anywhere; }
     .info h2 { font-size: clamp(1.45rem, 2.7vw, 2rem); }
@@ -88,7 +88,7 @@
     .time-field { display: grid; gap: 5px; width: min(100%, 220px); font-weight: 650; }
     .time-field select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
     .appointment .button { margin-top: auto; }
-    footer { padding-block: 30px 42px; border-top: 1px solid var(--line); }
+    .location { padding-block: 30px 42px; border-top: 1px solid var(--line); }
     .footer-grid { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(20px, 4vw, 44px); }
     .map-placeholder { display: grid; place-items: center; overflow: hidden; min-height: 255px; padding: 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: repeating-linear-gradient(35deg, transparent 0 42px, #18191B 43px 47px, transparent 48px 83px), repeating-linear-gradient(117deg, #212224 0 57px, #424345 58px 63px, #212224 64px 105px); }
     .map-placeholder p { padding: 10px 14px; border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 700; }
@@ -114,8 +114,36 @@
       .booking-grid { gap: 15px; }
       .calendar-grid { gap: 3px; }
       .appointment { padding: 14px; }
-      footer { padding-block: 25px; }
+      .location { padding-block: 25px; }
       .map-placeholder, .map iframe { min-height: 200px; height: 200px; }
+    }
+    body { isolation: isolate; }
+    body::before {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      inset: -32px;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 2% 16%, #e4934366 0%, transparent 13%),
+        radial-gradient(ellipse at 94% 28%, #e8a05b66 0%, transparent 18%),
+        radial-gradient(ellipse at 30% 63%, #c77b4566 0%, transparent 16%),
+        radial-gradient(ellipse at 86% 77%, #f1a35259 0%, transparent 14%),
+        radial-gradient(ellipse at 7% 93%, #c77b4559 0%, transparent 14%),
+        linear-gradient(#07080a70, #07080aac),
+        url("./Banner.jpg") left center / max(320vw, 330vh) auto no-repeat,
+        #12100f;
+      filter: blur(23px);
+    }
+    .gallery { margin-block-start: 29px; }
+    .gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1.5vw, 18px); margin-top: 14px; }
+    .gallery-grid img { display: block; width: 100%; aspect-ratio: 1.45; object-fit: cover; object-position: center 47%; border: 1px solid var(--line); border-radius: 12px; }
+    .footer-nav { padding-block: 0; border-top: 1px solid var(--line); background: #08090ac9; }
+    .footer-nav .bar-inner { flex-wrap: wrap; padding-block: 12px; }
+    .footer-nav nav a { display: inline; }
+    @media (max-width: 650px) {
+      .gallery { margin-block-start: 19px; }
+      .gallery-grid img { aspect-ratio: 3 / 4; border-radius: 8px; }
     }
   </style>
 </head>
@@ -153,6 +181,15 @@
       </section>
     </div>
 
+    <section class="gallery" aria-labelledby="gallery-title">
+      <h2 id="gallery-title">Galería de cortes</h2>
+      <div class="gallery-grid">
+        <img src="./2.jpeg" alt="Corte con degradado visto de perfil izquierdo" loading="lazy" decoding="async">
+        <img src="./5.jpeg" alt="Corte rizado con degradado visto desde atrás" loading="lazy" decoding="async">
+        <img src="./3.jpeg" alt="Corte con degradado visto de perfil derecho" loading="lazy" decoding="async">
+      </div>
+    </section>
+
     <section class="card booking" id="reservas" aria-labelledby="booking-title">
       <header><h2 id="booking-title">Reserva tu cita</h2></header>
       <div class="booking-grid">
@@ -186,7 +223,7 @@
     </section>
   </main>
 
-  <footer id="contacto">
+  <section class="location" id="contacto" aria-labelledby="contact-title">
     <div class="wrap footer-grid">
       <div class="map">
         <div class="map-placeholder" id="map-placeholder"><p>Mapa pendiente de ubicación</p></div>
@@ -206,7 +243,16 @@
         <a class="button map-link" id="directions" aria-disabled="true">Abrir en Google Maps <span aria-hidden="true">↗</span></a>
       </section>
     </div>
-  </footer>
+  </section>
+  <footer class="footer-nav">
+      <div class="wrap bar-inner">
+        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
+        <nav aria-label="Navegación del pie">
+          <a href="#horarios">Horarios y precios</a>
+          <a href="#contacto">Contacto</a>
+        </nav>
+      </div>
+    </footer>
 
   <script>
     // Rellena estos campos con los datos que Bruno quiera publicar.
