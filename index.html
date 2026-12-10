@@ -85,10 +85,38 @@
     .day[aria-current="date"] { text-decoration: underline; text-underline-offset: 4px; }
     .day:disabled { background: transparent; color: var(--muted); font-weight: 400; }
     .appointment { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); overflow-wrap: anywhere; }
-    .appointment h3 { font-size: 1.2rem; }
-    .time-field { display: grid; gap: 5px; width: min(100%, 220px); font-weight: 650; }
-    .time-field select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
-    .appointment .button { margin-top: auto; }
+    .appointment h3 { font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.15; }
+    .booking[data-step="day"] .appointment { justify-content: center; }
+    .booking-hours { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+    .hour, .booking-back { min-height: 44px; border: 1px solid var(--line); border-radius: 9px; background: var(--day); font-weight: 750; color: var(--accent); }
+    .hour:hover:not(:disabled), .hour[aria-pressed="true"]:not(:disabled) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .hour:disabled { background: linear-gradient(to bottom right, transparent calc(50% - .5px), #8a8b8d 50%, transparent calc(50% + .5px)), var(--day); color: var(--muted); }
+    .booking-back { padding-inline: 12px; }
+    #booking-change-day, .booking-check { display: none; }
+    #booking-date-label { font-weight: 750; }
+    #booking-status:empty { display: none; }
+    #booking-form, #booking-confirmed { width: 100%; }
+    #booking-form fieldset { display: grid; gap: 8px; min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+    #booking-form label { font-weight: 750; }
+    #booking-form small { color: var(--muted); font-weight: 500; }
+    #booking-form input, #booking-form select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
+    #booking-form [aria-invalid="true"] { border-color: #ff9a9a; }
+    .booking-error { color: #ffaaaa; }
+    .booking-summary { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+    .booking-summary > p:last-child { padding-top: 8px; border-top: 1px solid var(--line); }
+    .booking-service-row { display: flex; gap: 10px; align-items: center; }
+    .booking-price { color: var(--accent); white-space: nowrap; }
+    #booking-submit { margin-top: 4px; }
+    .booking[data-step="confirmed"] .appointment { justify-content: center; align-items: center; text-align: center; }
+    .booking[data-step="confirmed"] .booking-check { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 2rem; font-weight: 900; }
+    #booking-home { display: inline-block; margin-top: 12px; padding: 10px; color: var(--accent); }
+    #contact-whatsapp { color: var(--accent); font-weight: 750; }
+    @media (max-width: 650px) {
+      .booking[data-step="day"] .appointment, .booking[data-step]:not([data-step="day"]) .calendar, .booking[data-step]:not([data-step="day"]) > header { display: none; }
+      #booking-change-day:not([hidden]) { display: block; }
+      #booking-change-day, #booking-change-hour { width: 100%; text-align: left; }
+      .booking[data-step]:not([data-step="day"]) .appointment { border: 0; padding: 0; background: transparent; }
+    }
     .location { padding-block: 30px 42px; border-top: 1px solid var(--line); }
     .footer-grid { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(20px, 4vw, 44px); }
     .map-placeholder { display: grid; place-items: center; overflow: hidden; min-height: 255px; padding: 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: repeating-linear-gradient(35deg, transparent 0 42px, #18191B 43px 47px, transparent 48px 83px), repeating-linear-gradient(117deg, #212224 0 57px, #424345 58px 63px, #212224 64px 105px); }
@@ -232,17 +260,43 @@
           </div>
           <div class="calendar-grid" id="days" role="group" aria-labelledby="month"></div>
         </div>
-        <div class="appointment">
-          <h3>Solicita una cita</h3>
-          <p class="muted" id="booking-status" aria-live="polite">Selecciona un día en el calendario.</p>
-          <label class="time-field" id="time-field" hidden>
-            Hora
-            <select id="booking-time" autocomplete="off"></select>
-          </label>
-          <p class="muted">Bruno te confirmará la cita por WhatsApp.</p>
-          <a class="button" id="booking-whatsapp" role="link" aria-disabled="true"
-            target="_blank" rel="noopener noreferrer">Solicitar por WhatsApp <span aria-hidden="true">↗</span></a>
-          <p class="muted" id="whatsapp-note">WhatsApp pendiente de activar.</p>
+        <div class="appointment" id="booking-panel">
+          <button type="button" class="booking-back" id="booking-change-day" hidden>‹ Cambiar día</button>
+          <button type="button" class="booking-back" id="booking-change-hour" hidden>‹ Cambiar hora</button>
+          <span class="booking-check" aria-hidden="true">✓</span>
+          <h3 id="booking-panel-title" tabindex="-1">Elige un día para consultar las horas</h3>
+          <p id="booking-date-label" hidden></p>
+          <p class="muted" id="booking-status" role="status">Selecciona una fecha en el calendario para ver las horas disponibles.</p>
+          <div class="booking-hours" id="booking-hours" role="group" aria-label="Horas" hidden></div>
+          <form id="booking-form" novalidate hidden>
+            <fieldset>
+              <div class="booking-summary">
+                <label for="booking-service">Servicio</label>
+                <div class="booking-service-row">
+                  <select id="booking-service" name="service">
+                    <option value="corte" data-price="10 €">Corte de pelo</option>
+                    <option value="cejas" data-price="10 €">Corte de pelo + cejas</option>
+                    <option value="barba" data-price="11 €">Corte de pelo + barba</option>
+                  </select>
+                  <strong class="booking-price" id="booking-price">10 €</strong>
+                </div>
+                <p id="booking-review-when"></p>
+              </div>
+              <label for="booking-name">Nombre <small>(obligatorio)</small></label>
+              <input id="booking-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="booking-name-error">
+              <p class="booking-error" id="booking-name-error" role="alert" hidden>Introduce tu nombre para confirmar la reserva</p>
+              <label for="booking-phone">Teléfono <small>(opcional)</small></label>
+              <input id="booking-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+              <button class="button" id="booking-submit" type="submit">Confirmar reserva</button>
+            </fieldset>
+          </form>
+          <div id="booking-confirmed" hidden>
+            <div class="booking-summary">
+              <p><strong id="booking-confirmed-service"></strong> · <strong class="booking-price" id="booking-confirmed-price"></strong></p>
+              <p id="booking-confirmed-when"></p>
+            </div>
+            <a id="booking-home" href="#inicio">Volver al inicio</a>
+          </div>
         </div>
       </div>
       <noscript><p class="muted">Activa JavaScript para consultar el calendario.</p></noscript>
@@ -265,6 +319,7 @@
             <dl id="footer-schedule-list" hidden></dl>
           </dd>
           <dt>Teléfono</dt><dd id="phone">Pendiente de publicar.</dd>
+          <dt>WhatsApp</dt><dd><a id="contact-whatsapp" href="https://wa.me/34607537337" target="_blank" rel="noopener noreferrer">Dudas o incidencias ↗</a></dd>
         </dl>
         <a class="button map-link" id="directions" aria-disabled="true">Abrir en Google Maps <span aria-hidden="true">↗</span></a>
       </section>
@@ -283,17 +338,13 @@
   <script>
     // Rellena estos campos con los datos que Bruno quiera publicar.
     // horarios y precios admiten pares de textos: [día o periodo, horario] y [servicio, precio].
-    // huecos guarda las horas de cada fecha (YYYY-MM-DD) como una lista de textos HH:MM.
-    // whatsapp es el número autorizado para reservas, con prefijo internacional.
     // mapa es la URL del mapa integrado de Google Maps.
     const servicioCorte = "Corte de pelo";
     const barberia = {
       horarios: [["Viernes a domingo", "10:00–21:00 h"]],
       precios: [[servicioCorte, "10 €"], ["Corte de pelo + cejas", "10 €"], ["Corte de pelo + barba", "11 €"]],
-      huecos: {},
       direccion: "Carrer Salvador Lluch, 14, Gavà",
       telefono: "607 53 73 37",
-      whatsapp: "",
       mapa: "https://maps.google.com/maps?hl=es&z=17&output=embed&q=Carrer%20Salvador%20Lluch%2C%2014%2C%20Gav%C3%A0"
     };
 
@@ -429,122 +480,7 @@
       byId("map-placeholder").hidden = true;
     }
 
-    const madridDate = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Europe/Madrid", year: "numeric", month: "numeric", day: "numeric"
-    });
-    const dateParts = Object.fromEntries(madridDate.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-    const today = new Date(Number(dateParts.year), Number(dateParts.month) - 1, Number(dateParts.day));
-    const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const monthFormat = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
-    const dayFormat = new Intl.DateTimeFormat("es-ES", { dateStyle: "full" });
-    const days = byId("days");
-    const previous = byId("previous");
-    const next = byId("next");
-    const month = byId("month");
-    const status = byId("booking-status");
-    const timeField = byId("time-field");
-    const timeSelect = byId("booking-time");
-    const whatsappLink = byId("booking-whatsapp");
-    const whatsappDigits = barberia.whatsapp.replace(/\D/g, "");
-    const whatsappReady = /^[1-9]\d{6,14}$/.test(whatsappDigits);
-    byId("whatsapp-note").hidden = whatsappReady;
-    let visibleMonth = firstMonth;
-    let selectedDay = null;
-
-    function capitalize(text) {
-      return text.charAt(0).toUpperCase() + text.slice(1);
-    }
-
-    function dateKey(date) {
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${date.getFullYear()}-${month}-${day}`;
-    }
-
-    function updateWhatsappLink() {
-      if (!whatsappReady || !selectedDay || (!timeField.hidden && !timeSelect.value)) {
-        whatsappLink.removeAttribute("href");
-        whatsappLink.setAttribute("aria-disabled", "true");
-        return;
-      }
-
-      const date = dayFormat.format(selectedDay);
-      const time = timeField.hidden ? "" : ` a las ${timeSelect.value}`;
-      const question = time ? "¿Me puedes confirmar si está disponible?" : "¿Qué horas tienes disponibles ese día?";
-      const message = `¡Hola, Bruno! Me gustaría reservar un ${servicioCorte.toLowerCase()} el ${date}${time}. ${question} Gracias.`;
-      whatsappLink.href = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(message)}`;
-      whatsappLink.removeAttribute("aria-disabled");
-    }
-
-    function renderAppointment() {
-      const hours = selectedDay ? barberia.huecos[dateKey(selectedDay)] ?? [] : [];
-      timeSelect.replaceChildren();
-      timeField.hidden = hours.length === 0;
-      if (hours.length) {
-        const placeholder = new Option("Selecciona una hora", "", true, true);
-        placeholder.disabled = true;
-        timeSelect.append(placeholder, ...hours.map(hour => new Option(hour, hour)));
-      }
-
-      if (selectedDay) {
-        const dateLabel = capitalize(dayFormat.format(selectedDay));
-        status.textContent = hours.length
-          ? `${dateLabel}. Elige una hora para solicitarla.`
-          : `${dateLabel}. Consulta las horas disponibles por WhatsApp.`;
-      } else {
-        status.textContent = "Selecciona un día en el calendario.";
-      }
-      updateWhatsappLink();
-    }
-
-    function renderCalendar() {
-      const year = visibleMonth.getFullYear();
-      const monthIndex = visibleMonth.getMonth();
-      const offset = (visibleMonth.getDay() + 6) % 7;
-      const total = new Date(year, monthIndex + 1, 0).getDate();
-      month.textContent = capitalize(monthFormat.format(visibleMonth));
-      previous.disabled = visibleMonth <= firstMonth;
-      days.replaceChildren();
-      for (let index = 0; index < offset; index++) {
-        const space = document.createElement("span");
-        space.setAttribute("aria-hidden", "true");
-        days.append(space);
-      }
-      for (let number = 1; number <= total; number++) {
-        const date = new Date(year, monthIndex, number);
-        const button = document.createElement("button");
-        button.className = "day";
-        button.type = "button";
-        button.textContent = number;
-        button.setAttribute("aria-label", dayFormat.format(date));
-        button.setAttribute("aria-pressed", String(date.getTime() === selectedDay?.getTime()));
-        if (date.getTime() === today.getTime()) button.setAttribute("aria-current", "date");
-        button.disabled = date < today;
-        button.addEventListener("click", () => {
-          days.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
-          selectedDay = date;
-          button.setAttribute("aria-pressed", "true");
-          renderAppointment();
-        });
-        days.append(button);
-      }
-    }
-
-    function changeMonth(offset) {
-      visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1);
-      selectedDay = null;
-      renderCalendar();
-      renderAppointment();
-    }
-
-    previous.addEventListener("click", () => {
-      changeMonth(-1);
-      if (previous.disabled) next.focus();
-    });
-    next.addEventListener("click", () => changeMonth(1));
-    timeSelect.addEventListener("change", updateWhatsappLink);
-    renderCalendar();
-    renderAppointment();
   </script>
+  <script type="module" src="./reservas.js"></script>
 </body>
 </html>
