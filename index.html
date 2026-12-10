@@ -131,7 +131,7 @@
       .card { background: #18191bd4; }
       .location { background: #07080a44; }
     }
-    .gallery { margin-block-start: 29px; }
+    .gallery { position: relative; margin-block-start: 29px; }
     .gallery-grid {
       --gallery-gap: clamp(8px, 1.5vw, 18px);
       display: grid;
@@ -139,14 +139,24 @@
       grid-auto-columns: calc((100% - 2 * var(--gallery-gap)) / 3);
       gap: var(--gallery-gap);
       overflow-x: auto;
-      scroll-snap-type: x mandatory;
       scrollbar-width: none;
     }
     .gallery-grid::-webkit-scrollbar { display: none; }
-    .gallery-grid img { scroll-snap-align: start; }
-    .gallery-controls { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
-    .gallery-controls button { min-width: 44px; padding-inline: 10px; }
-    .gallery-controls .gallery-toggle { font-size: .85rem; }
+    .gallery-controls {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-inline: 8px;
+      pointer-events: none;
+    }
+    .gallery-controls button {
+      width: 44px;
+      background: #08090ae0;
+      color: var(--accent);
+      pointer-events: auto;
+    }
     .gallery-grid img { display: block; width: 100%; aspect-ratio: 11 / 10; object-fit: cover; object-position: center var(--crop-y, 47%); border: 1px solid var(--line); border-radius: 12px; }
     .footer-nav { padding-block: 0; border-top: 1px solid var(--line); background: #08090ac9; }
     .footer-nav .bar-inner { flex-wrap: wrap; padding-block: 12px; }
@@ -203,7 +213,6 @@
       </div>
       <div class="gallery-controls" id="gallery-controls" hidden>
         <button class="arrow" type="button" id="gallery-prev" aria-controls="gallery-track" aria-label="Foto anterior">‹</button>
-        <button class="arrow gallery-toggle" type="button" id="gallery-toggle" aria-controls="gallery-track">Pausar</button>
         <button class="arrow" type="button" id="gallery-next" aria-controls="gallery-track" aria-label="Foto siguiente">›</button>
       </div>
     </section>
@@ -291,56 +300,93 @@
 
     const byId = (id) => document.getElementById(id);
 
-    const gallery = byId("galeria");
     const galleryTrack = byId("gallery-track");
-    const galleryToggle = byId("gallery-toggle");
+    const galleryPhotos = Array.from(galleryTrack.children);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const canHover = window.matchMedia("(hover: hover)");
-    let galleryPlaying = !reducedMotion.matches;
-    let lastGalleryInteraction = 0;
+    const gallerySpeed = 44;
+    let galleryStep = 0;
+    let galleryCycle = 0;
+    let previousFrame = 0;
+    let galleryDistance = 0;
+    let galleryPointerDown = false;
+    let galleryResumeAt = 0;
 
-    function moveGallery(direction) {
-      const first = galleryTrack.children[0];
-      const second = galleryTrack.children[1];
-      const step = second.offsetLeft - first.offsetLeft;
-      const position = galleryTrack.scrollLeft;
-      const end = galleryTrack.scrollWidth - galleryTrack.clientWidth;
-      let next = Math.round(position / step) * step + direction * step;
-      if (direction > 0 && position >= end - 2) next = 0;
-      if (direction < 0 && position <= 2) next = end;
-      galleryTrack.scrollTo({
-        left: Math.max(0, Math.min(end, next)),
-        behavior: reducedMotion.matches ? "instant" : "smooth"
+    function copyGalleryPhotos() {
+      return galleryPhotos.map((photo) => {
+        const copy = photo.cloneNode(true);
+        copy.setAttribute("aria-hidden", "true");
+        copy.alt = "";
+        return copy;
       });
     }
 
-    function updateGalleryPlayback() {
-      galleryToggle.textContent = galleryPlaying ? "Pausar" : "Reproducir";
+    galleryTrack.prepend(...copyGalleryPhotos());
+    galleryTrack.append(...copyGalleryPhotos());
+
+    function measureGallery() {
+      const first = galleryPhotos[0].getBoundingClientRect();
+      const second = galleryPhotos[1].getBoundingClientRect();
+      const progress = galleryCycle ? (galleryTrack.scrollLeft - galleryCycle) / galleryCycle : 0;
+      galleryStep = second.left - first.left;
+      galleryCycle = galleryStep * galleryPhotos.length;
+      galleryTrack.scrollLeft = galleryCycle * (1 + progress);
+    }
+
+    function wrapGalleryPosition() {
+      const position = galleryTrack.scrollLeft;
+      const wrapped = galleryCycle + ((position % galleryCycle) + galleryCycle) % galleryCycle;
+      if (position < galleryCycle || position >= galleryCycle * 2) {
+        galleryTrack.scrollLeft = wrapped;
+      }
+    }
+
+    function moveGallery(direction) {
+      if (!galleryCycle) return;
+      wrapGalleryPosition();
+      galleryResumeAt = performance.now() + 650;
+      galleryTrack.scrollBy({
+        left: galleryStep * direction,
+        behavior: reducedMotion.matches ? "auto" : "smooth"
+      });
     }
 
     byId("gallery-prev").addEventListener("click", () => moveGallery(-1));
     byId("gallery-next").addEventListener("click", () => moveGallery(1));
-    galleryToggle.addEventListener("click", () => {
-      galleryPlaying = !galleryPlaying;
-      updateGalleryPlayback();
-    });
     galleryTrack.addEventListener("pointerdown", () => {
-      lastGalleryInteraction = Date.now();
+      galleryPointerDown = true;
     }, { passive: true });
-    reducedMotion.addEventListener("change", (event) => {
-      if (event.matches) galleryPlaying = false;
-      updateGalleryPlayback();
-    });
-    updateGalleryPlayback();
+
+    function endGalleryGesture() {
+      if (!galleryPointerDown) return;
+      galleryPointerDown = false;
+      galleryResumeAt = performance.now() + 750;
+    }
+
+    window.addEventListener("pointerup", endGalleryGesture, { passive: true });
+    window.addEventListener("pointercancel", endGalleryGesture, { passive: true });
+    new ResizeObserver(measureGallery).observe(galleryTrack);
+    measureGallery();
     byId("gallery-controls").hidden = false;
 
-    window.setInterval(() => {
-      if (!galleryPlaying || document.hidden || Date.now() - lastGalleryInteraction < 5500) return;
-      if (gallery.matches(":focus-within") || (canHover.matches && gallery.matches(":hover"))) return;
+    function animateGallery(now) {
+      window.requestAnimationFrame(animateGallery);
+      const elapsed = Math.min(now - previousFrame, 50);
+      previousFrame = now;
+      if (!galleryCycle || galleryPointerDown || now < galleryResumeAt) return;
+      wrapGalleryPosition();
+      if (reducedMotion.matches || document.hidden) return;
       const bounds = galleryTrack.getBoundingClientRect();
       if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
-      moveGallery(1);
-    }, 5000);
+      galleryDistance += gallerySpeed * elapsed / 1000;
+      const pixels = Math.floor(galleryDistance);
+      if (pixels > 0) {
+        galleryTrack.scrollLeft += pixels;
+        galleryDistance -= pixels;
+        wrapGalleryPosition();
+      }
+    }
+
+    window.requestAnimationFrame(animateGallery);
 
     function showRows(listId, noteId, rows) {
       if (!rows.length) return;
