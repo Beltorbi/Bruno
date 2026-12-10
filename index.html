@@ -7,6 +7,7 @@
   <title>BS BARBER</title>
   <style>
     :root {
+      --bar-height: 76px;
       color-scheme: dark;
       --base: #07080A;
       --paper: #18191B;
@@ -31,8 +32,8 @@
     button:disabled { cursor: default; }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     .wrap { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
-    .bar { background: #08090ac9; border-bottom: 1px solid var(--line); }
-    .bar-inner { min-height: 76px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .bar { position: sticky; inset-block-start: 0; z-index: 10; background: #08090A; border-bottom: 1px solid var(--line); }
+    .bar-inner { min-height: var(--bar-height); display: flex; justify-content: space-between; align-items: center; gap: 20px; }
     .brand { display: flex; gap: 10px; align-items: center; text-decoration: none; font-weight: 850; letter-spacing: .04em; }
     .brand-mark { display: grid; place-items: center; width: 36px; aspect-ratio: 1; background: var(--accent); color: var(--accent-text); border-radius: 50%; font-size: .75rem; letter-spacing: -.03em; }
     nav { display: flex; align-items: center; gap: clamp(14px, 3vw, 36px); }
@@ -104,7 +105,7 @@
     }
     @media (max-width: 650px) {
       .wrap { width: calc(100% - 32px); }
-      .bar-inner { min-height: 60px; }
+      html { --bar-height: 60px; }
       nav a:not(.button) { display: none; }
       .info, .booking-grid, .footer-grid { grid-template-columns: minmax(0, 1fr); }
       .info { gap: 12px; }
@@ -117,7 +118,7 @@
       .location { padding-block: 25px; }
       .map-placeholder, .map iframe { min-height: 200px; height: 200px; }
     }
-    html { background: var(--base); }
+    html { background: var(--base); scroll-padding-block-start: calc(var(--bar-height) + 12px); }
     body { isolation: isolate; background: transparent; }
     body::before {
       content: "";
@@ -169,24 +170,22 @@
   </style>
 </head>
 <body id="inicio">
-  <header>
-    <div class="bar">
-      <div class="wrap bar-inner">
-        <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
-        <nav aria-label="Navegación principal">
-          <a href="#horarios">Horarios y precios</a>
-          <a href="#contacto">Contacto</a>
-          <a class="button" href="#reservas">Reservar <span aria-hidden="true">↗</span></a>
-        </nav>
-      </div>
-    </div>
-    <div class="wrap hero">
-      <div>
-        <h1>BS BARBER</h1>
-        <a class="button" href="#reservas">Reservar cita <span aria-hidden="true">↗</span></a>
-      </div>
+  <header class="bar">
+    <div class="wrap bar-inner">
+      <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
+      <nav aria-label="Navegación principal">
+        <a href="#horarios">Horarios y precios</a>
+        <a href="#contacto">Contacto</a>
+        <a class="button" href="#reservas">Reservar <span aria-hidden="true">↗</span></a>
+      </nav>
     </div>
   </header>
+  <div class="wrap hero">
+    <div>
+      <h1>BS BARBER</h1>
+      <a class="button" href="#reservas">Reservar cita <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
 
   <main class="wrap">
     <div class="info" id="horarios">
