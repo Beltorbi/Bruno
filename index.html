@@ -218,10 +218,12 @@
     .cancel-dialog h2 { margin-bottom: 12px; }
     .cancel-dialog p { margin-bottom: 12px; }
     .cancel-dialog .button { width: 100%; margin-top: 8px; }
-    #cancel-error:empty, #booking-copy-status:empty { display: none; }
-    .booking-link-tools { display: grid; gap: 6px; margin-top: 14px; text-align: left; }
+    #cancel-error:empty, .booking-copy-status:empty { display: none; }
+    .booking-device-access { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
+    .booking-device-access summary { width: fit-content; cursor: pointer; }
+    .booking-link-tools { display: grid; gap: 8px; max-width: 34rem; margin-top: 8px; }
     .booking-link-tools input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
-    #booking-copy-link { margin: 0; }
+    .booking-link-tools button { justify-self: start; }
     #booking-mis-citas { display: inline-block; margin-top: 12px; padding: 10px; color: var(--accent); font-weight: 750; }
     @media (max-width: 650px) {
       .menu-button { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 9px; font-size: 1.3rem; }
@@ -339,12 +341,6 @@
             </div>
             <a id="booking-mis-citas" href="#mis-citas">Ir a Mis citas</a>
             <a id="booking-home" href="#inicio">Volver al inicio</a>
-            <div class="booking-link-tools">
-              <label for="booking-private-url">Enlace privado para gestionar la cita</label>
-              <input id="booking-private-url" type="url" readonly>
-              <button class="button button-outline" id="booking-copy-link" type="button">Copiar enlace</button>
-              <p class="muted" id="booking-copy-status" role="status"></p>
-            </div>
           </div>
         </div>
       </div>
@@ -371,6 +367,14 @@
         <span class="appointment-badge"></span>
         <button class="button button-outline" type="button">Cancelar cita</button>
       </div>
+      <details class="booking-device-access">
+        <summary>Abrir la cita en otro dispositivo</summary>
+        <div class="booking-link-tools">
+          <input type="url" aria-label="Enlace privado de esta cita" readonly>
+          <button class="button button-outline" type="button">Copiar enlace privado</button>
+          <p class="booking-copy-status" role="status"></p>
+        </div>
+      </details>
     </article>
   </template>
   <dialog class="card cancel-dialog" id="cancel-dialog" aria-labelledby="cancel-title" aria-describedby="cancel-when">

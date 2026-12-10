@@ -189,7 +189,6 @@ form.addEventListener("submit", async (event) => {
       byId("booking-confirmed-service").textContent = result.service.name;
       byId("booking-confirmed-price").textContent = result.service.price;
       byId("booking-confirmed-when").textContent = label(selectedDate) + " · " + result.time;
-      byId("booking-copy-status").textContent = "";
       document.dispatchEvent(new CustomEvent("booking-confirmed", {
         detail: { date: payload.date, requestId: payload.requestId }
       }));

@@ -74,6 +74,25 @@ function makeCard({ appointment, reference }) {
     byId("cancel-error").textContent = "";
     dialog.showModal();
   });
+  const deviceAccess = card.querySelector(".booking-device-access");
+  deviceAccess.hidden = appointment.status !== "confirmed";
+  const input = deviceAccess.querySelector("input");
+  const feedback = deviceAccess.querySelector(".booking-copy-status");
+  deviceAccess.addEventListener("toggle", () => {
+    if (deviceAccess.open) input.value = privateLink(reference);
+    else feedback.textContent = "";
+  });
+  deviceAccess.querySelector("button").addEventListener("click", async () => {
+    input.value = privateLink(reference);
+    try {
+      await navigator.clipboard.writeText(input.value);
+      feedback.textContent = "Enlace copiado.";
+    } catch {
+      input.focus();
+      input.select();
+      feedback.textContent = "El enlace está seleccionado para copiarlo.";
+    }
+  });
   return card;
 }
 
@@ -157,18 +176,6 @@ window.addEventListener("storage", (event) => {
 });
 document.addEventListener("booking-confirmed", ({ detail }) => {
   remember(detail);
-  byId("booking-private-url").value = privateLink(detail);
-});
-byId("booking-copy-link").addEventListener("click", async () => {
-  const input = byId("booking-private-url");
-  try {
-    await navigator.clipboard.writeText(input.value);
-    byId("booking-copy-status").textContent = "Enlace copiado.";
-  } catch {
-    input.focus();
-    input.select();
-    byId("booking-copy-status").textContent = "El enlace está seleccionado para copiarlo.";
-  }
 });
 byId("appointments-retry").addEventListener("click", () => refreshAppointments());
 byId("cancel-keep").addEventListener("click", () => dialog.close());
