@@ -195,15 +195,57 @@
       .gallery-grid { grid-auto-columns: calc((100% - var(--gallery-gap)) / 2); }
       .gallery-grid img { aspect-ratio: 3 / 4; object-position: center 47%; border-radius: 8px; }
     }
+    .menu-button { display: none; }
+    #nav-appointments[aria-current="page"] { color: var(--accent); }
+    .show-appointments > .hero, .show-appointments > main:not(#mis-citas),
+    .show-appointments > .location, .show-appointments > .footer-nav { display: none; }
+    .appointments-page { padding-block: clamp(24px, 5vw, 58px); }
+    .appointments-page h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1.05; }
+    .appointments-page > .button { margin-top: 20px; }
+    .appointments-page > .muted { margin-top: 12px; }
+    #appointments-status:not(:empty) { margin-top: 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--accent); }
+    .appointments-group { margin-block: 24px 12px; font-size: 1.35rem; color: var(--muted); }
+    .appointment-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-bottom: 12px; }
+    .appointment-card h3 { font-size: 1.2rem; }
+    .appointment-when { margin-block: 7px; color: var(--muted); }
+    .appointment-actions { display: grid; gap: 10px; justify-items: center; }
+    .appointment-badge { border-radius: 99px; padding: 4px 12px; background: var(--day); color: var(--muted); font-weight: 750; }
+    .appointment-badge[data-status="confirmed"] { background: var(--accent); color: var(--accent-text); }
+    .button-outline { border-color: var(--line); color: var(--ink); background: transparent; }
+    .button-outline:hover { background: var(--day); }
+    .cancel-dialog { width: min(460px, calc(100% - 32px)); max-height: calc(100% - 24px); padding: 22px; color: var(--ink); }
+    .cancel-dialog::backdrop { background: #07080abf; }
+    .cancel-dialog h2 { margin-bottom: 12px; }
+    .cancel-dialog p { margin-bottom: 12px; }
+    .cancel-dialog .button { width: 100%; margin-top: 8px; }
+    #cancel-error:empty, #booking-copy-status:empty { display: none; }
+    .booking-link-tools { display: grid; gap: 6px; margin-top: 14px; text-align: left; }
+    .booking-link-tools input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+    #booking-copy-link { margin: 0; }
+    #booking-mis-citas { display: inline-block; margin-top: 12px; padding: 10px; color: var(--accent); font-weight: 750; }
+    @media (max-width: 650px) {
+      .menu-button { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 9px; font-size: 1.3rem; }
+      #main-nav { display: none; position: absolute; inset: 100% 0 auto; padding: 12px 16px; background: #08090A; border-bottom: 1px solid var(--line); }
+      .menu-button[aria-expanded="true"] + #main-nav { display: grid; gap: 4px; }
+      #main-nav a { display: flex; padding: 11px 12px; border-radius: 8px; }
+      #nav-appointments[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
+      .appointment-card { grid-template-columns: 1fr; }
+      .appointment-actions { justify-items: stretch; text-align: center; }
+      .appointment-badge { justify-self: center; }
+      .appointments-page > .button { width: 100%; }
+      .cancel-dialog { margin: auto auto max(8px, env(safe-area-inset-bottom)); width: min(460px, calc(100% - 16px)); }
+    }
   </style>
 </head>
 <body id="inicio">
   <header class="bar">
     <div class="wrap bar-inner">
       <a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">BS</span> BS BARBER</a>
-      <nav aria-label="Navegación principal">
+      <button class="menu-button" id="menu-button" type="button" aria-label="Menú" aria-expanded="false" aria-controls="main-nav">☰</button>
+      <nav id="main-nav" aria-label="Navegación principal">
         <a href="#horarios">Horarios y precios</a>
         <a href="#contacto">Contacto</a>
+        <a id="nav-appointments" href="#mis-citas">Mis citas</a>
         <a class="button" href="#reservas">Reservar <span aria-hidden="true">↗</span></a>
       </nav>
     </div>
@@ -295,13 +337,50 @@
               <p><strong id="booking-confirmed-service"></strong> · <strong class="booking-price" id="booking-confirmed-price"></strong></p>
               <p id="booking-confirmed-when"></p>
             </div>
+            <a id="booking-mis-citas" href="#mis-citas">Ir a Mis citas</a>
             <a id="booking-home" href="#inicio">Volver al inicio</a>
+            <div class="booking-link-tools">
+              <label for="booking-private-url">Enlace privado para gestionar la cita</label>
+              <input id="booking-private-url" type="url" readonly>
+              <button class="button button-outline" id="booking-copy-link" type="button">Copiar enlace</button>
+              <p class="muted" id="booking-copy-status" role="status"></p>
+            </div>
           </div>
         </div>
       </div>
       <noscript><p class="muted">Activa JavaScript para consultar el calendario.</p></noscript>
     </section>
   </main>
+
+  <main class="wrap appointments-page" id="mis-citas" hidden>
+    <h1 id="appointments-title" tabindex="-1">Mis citas</h1>
+    <p id="appointments-status" role="status"></p>
+    <p class="muted" id="appointments-empty" hidden>Aquí verás las citas que reserves desde este navegador. Si reservaste desde otro dispositivo, abre el enlace privado de tu cita.</p>
+    <div id="appointment-list"></div>
+    <button class="button button-outline" id="appointments-retry" type="button" hidden>Volver a intentar</button>
+    <a class="button" href="#reservas">Reservar otra cita</a>
+  </main>
+  <template id="appointment-card">
+    <article class="card appointment-card">
+      <div>
+        <h3></h3>
+        <p class="appointment-when"></p>
+        <strong class="booking-price"></strong>
+      </div>
+      <div class="appointment-actions">
+        <span class="appointment-badge"></span>
+        <button class="button button-outline" type="button">Cancelar cita</button>
+      </div>
+    </article>
+  </template>
+  <dialog class="card cancel-dialog" id="cancel-dialog" aria-labelledby="cancel-title" aria-describedby="cancel-when">
+    <h2 id="cancel-title">¿Cancelar la cita?</h2>
+    <p id="cancel-when"></p>
+    <p class="muted">Si el horario sigue publicado, el hueco volverá a estar disponible.</p>
+    <p class="booking-error" id="cancel-error" role="alert"></p>
+    <button class="button" type="button" id="cancel-keep" autofocus>Mantener cita</button>
+    <button class="button button-outline" type="button" id="cancel-submit">Sí, cancelar cita</button>
+  </dialog>
 
   <section class="location" id="contacto" aria-labelledby="contact-title">
     <div class="wrap footer-grid">
@@ -481,6 +560,7 @@
     }
 
   </script>
+  <script type="module" src="./citas.js"></script>
   <script type="module" src="./reservas.js"></script>
 </body>
 </html>

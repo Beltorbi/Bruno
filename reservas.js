@@ -189,6 +189,10 @@ form.addEventListener("submit", async (event) => {
       byId("booking-confirmed-service").textContent = result.service.name;
       byId("booking-confirmed-price").textContent = result.service.price;
       byId("booking-confirmed-when").textContent = label(selectedDate) + " · " + result.time;
+      byId("booking-copy-status").textContent = "";
+      document.dispatchEvent(new CustomEvent("booking-confirmed", {
+        detail: { date: payload.date, requestId: payload.requestId }
+      }));
       showView("confirmed");
     } else {
       status.textContent = result.error || "No se pudo confirmar la reserva.";
@@ -221,6 +225,17 @@ byId("booking-home").addEventListener("click", () => {
   selectedDate = selectedTime = requestId = null;
   renderCalendar();
   showView("day", false);
+});
+document.addEventListener("booking-cancelled", ({ detail }) => {
+  if (view === "confirmed" && detail.requestId === requestId) {
+    form.reset();
+    selectedDate = selectedTime = requestId = null;
+    renderCalendar();
+    showView("day", false);
+  }
+});
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#reservas" && view === "hours") loadHours();
 });
 name.addEventListener("input", clearNameError);
 service.addEventListener("change", updateSummary);
