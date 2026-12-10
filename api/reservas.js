@@ -11,7 +11,7 @@ const localClock = new Intl.DateTimeFormat("sv-SE", {
 });
 const hourPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const temporarySchedule = { from: "2026-12-11", through: "2026-12-13", opens: 600, closes: 1260, duration: 45 };
+const temporarySchedule = { from: "2026-12-10", through: "2026-12-13", opens: 600, closes: 1260, duration: 45 };
 const pathFor = (date) => `agenda/${date}.json`;
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
