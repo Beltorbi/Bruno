@@ -132,14 +132,28 @@
       .location { background: #07080a44; }
     }
     .gallery { margin-block-start: 29px; }
-    .gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.5vw, 18px); }
+    .gallery-grid {
+      --gallery-gap: clamp(8px, 1.5vw, 18px);
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: calc((100% - 2 * var(--gallery-gap)) / 3);
+      gap: var(--gallery-gap);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    .gallery-grid::-webkit-scrollbar { display: none; }
+    .gallery-grid img { scroll-snap-align: start; }
+    .gallery-controls { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+    .gallery-controls button { min-width: 44px; padding-inline: 10px; }
+    .gallery-controls .gallery-toggle { font-size: .85rem; }
     .gallery-grid img { display: block; width: 100%; aspect-ratio: 11 / 10; object-fit: cover; object-position: center var(--crop-y, 47%); border: 1px solid var(--line); border-radius: 12px; }
     .footer-nav { padding-block: 0; border-top: 1px solid var(--line); background: #08090ac9; }
     .footer-nav .bar-inner { flex-wrap: wrap; padding-block: 12px; }
     .footer-nav nav a { display: inline; }
     @media (max-width: 650px) {
       .gallery { margin-block-start: 19px; }
-      .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gallery-grid { grid-auto-columns: calc((100% - var(--gallery-gap)) / 2); }
       .gallery-grid img { aspect-ratio: 3 / 4; object-position: center 47%; border-radius: 8px; }
     }
   </style>
@@ -178,14 +192,19 @@
       </section>
     </div>
 
-    <section class="gallery" aria-label="Cortes de Bruno">
-      <div class="gallery-grid">
+    <section class="gallery" id="galeria" aria-label="Cortes de Bruno">
+      <div class="gallery-grid" id="gallery-track" tabindex="0" role="group" aria-label="Fotos de cortes">
         <img src="./2.jpeg" alt="Corte con degradado visto de perfil izquierdo" loading="lazy" decoding="async">
         <img src="./5.jpeg" alt="Corte rizado con degradado visto desde atrás" loading="lazy" decoding="async">
         <img src="./3.jpeg" style="--crop-y: 53%" alt="Corte con degradado visto de perfil derecho" loading="lazy" decoding="async">
         <img src="./1.jpeg" style="--crop-y: 50%" alt="Corte rizado visto de perfil derecho" loading="lazy" decoding="async">
         <img src="./4.jpeg" alt="Corte con degradado en la nuca" loading="lazy" decoding="async">
         <img src="./6.jpeg" style="--crop-y: 51%" alt="Corte a tijera visto de perfil derecho" loading="lazy" decoding="async">
+      </div>
+      <div class="gallery-controls" id="gallery-controls" hidden>
+        <button class="arrow" type="button" id="gallery-prev" aria-controls="gallery-track" aria-label="Foto anterior">‹</button>
+        <button class="arrow gallery-toggle" type="button" id="gallery-toggle" aria-controls="gallery-track">Pausar</button>
+        <button class="arrow" type="button" id="gallery-next" aria-controls="gallery-track" aria-label="Foto siguiente">›</button>
       </div>
     </section>
 
@@ -271,6 +290,57 @@
     };
 
     const byId = (id) => document.getElementById(id);
+
+    const gallery = byId("galeria");
+    const galleryTrack = byId("gallery-track");
+    const galleryToggle = byId("gallery-toggle");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const canHover = window.matchMedia("(hover: hover)");
+    let galleryPlaying = !reducedMotion.matches;
+    let lastGalleryInteraction = 0;
+
+    function moveGallery(direction) {
+      const first = galleryTrack.children[0];
+      const second = galleryTrack.children[1];
+      const step = second.offsetLeft - first.offsetLeft;
+      const position = galleryTrack.scrollLeft;
+      const end = galleryTrack.scrollWidth - galleryTrack.clientWidth;
+      let next = Math.round(position / step) * step + direction * step;
+      if (direction > 0 && position >= end - 2) next = 0;
+      if (direction < 0 && position <= 2) next = end;
+      galleryTrack.scrollTo({
+        left: Math.max(0, Math.min(end, next)),
+        behavior: reducedMotion.matches ? "instant" : "smooth"
+      });
+    }
+
+    function updateGalleryPlayback() {
+      galleryToggle.textContent = galleryPlaying ? "Pausar" : "Reproducir";
+    }
+
+    byId("gallery-prev").addEventListener("click", () => moveGallery(-1));
+    byId("gallery-next").addEventListener("click", () => moveGallery(1));
+    galleryToggle.addEventListener("click", () => {
+      galleryPlaying = !galleryPlaying;
+      updateGalleryPlayback();
+    });
+    galleryTrack.addEventListener("pointerdown", () => {
+      lastGalleryInteraction = Date.now();
+    }, { passive: true });
+    reducedMotion.addEventListener("change", (event) => {
+      if (event.matches) galleryPlaying = false;
+      updateGalleryPlayback();
+    });
+    updateGalleryPlayback();
+    byId("gallery-controls").hidden = false;
+
+    window.setInterval(() => {
+      if (!galleryPlaying || document.hidden || Date.now() - lastGalleryInteraction < 5500) return;
+      if (gallery.matches(":focus-within") || (canHover.matches && gallery.matches(":hover"))) return;
+      const bounds = galleryTrack.getBoundingClientRect();
+      if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+      moveGallery(1);
+    }, 5000);
 
     function showRows(listId, noteId, rows) {
       if (!rows.length) return;
