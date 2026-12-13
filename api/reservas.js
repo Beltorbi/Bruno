@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 import { hasSession, sameOrigin } from "../lib/admin-session.js";
-import { bookingDuration, dayStarts, mergeOpenings, minutesOf, normalizeSchedule, occupies, startStatus, timeOf } from "../lib/availability.js";
+import { bookingDuration, dayStarts, intersects, mergeOpenings, minutesOf, normalizeSchedule, occupies, startStatus, timeOf } from "../lib/availability.js";
 import { publicServices, readConfig, serviceSnapshot } from "../lib/business-config.js";
 import { adminAppointment, cancelledAppointment, readPayment } from "../lib/appointments.js";
 const localClock = new Intl.DateTimeFormat("sv-SE", {
@@ -345,6 +345,16 @@ export async function PUT(request) {
     if (version !== day.etag) return json({ error: "La agenda cambió. Se actualizará la vista." }, 409);
     const error = changeDay(day, change, config);
     if (error) return json({ error }, 400);
+    if (change.acknowledgeAffected !== true &&
+        (change.action === "block-range" || (change.action === "block-day" && change.blocked))) {
+      const range = change.action === "block-range"
+        ? { start: minutesOf(change.start), end: minutesOf(change.end) }
+        : { start: 0, end: 1440 };
+      const affected = day.bookings.map((item) => adminAppointment(date, item)).filter(({ time, end, status }) =>
+        status === "confirmed" && isFuture(date, end) && intersects(minutesOf(time), minutesOf(end), range)
+      ).map(({ time, end, name }) => ({ time, end, name })).sort((a, b) => a.time.localeCompare(b.time));
+      if (affected.length) return json({ affected, error: "El bloqueo coincide con citas confirmadas." }, 409);
+    }
     try {
       const result = await writeDay(date, day);
       return json(adminDay(date, { ...day, etag: result.etag?.replace(/^W\//, "") }, config));

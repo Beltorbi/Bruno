@@ -80,6 +80,10 @@ body { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: 
 .metric { display: grid; gap: 5px; }
 .metric strong { font-size: clamp(1.55rem, 3.2vw, 2.3rem); color: var(--accent); line-height: 1.15; }
 .dashboard-balance { color: var(--accent); font-size: 1.25rem; }
+.contact-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; border-color: #6592a8; }
+.contact-notice h2 { font-size: 1.2rem; }
+.contact-notice p { margin-top: 4px; color: var(--muted); }
+.affected-list { margin: 0; padding-inline-start: 22px; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; }
 .dashboard-grid > .card { min-width: 0; }
 .dashboard-grid h2, .section-heading h2, #services h2 { font-size: clamp(1.25rem, 2.3vw, 1.7rem); }

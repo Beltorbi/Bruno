@@ -46,6 +46,7 @@ async function api(url, method = "GET", data) {
   if (!response.ok) {
     const error = new Error(result.error ?? "No se pudo completar la solicitud.");
     error.status = response.status;
+    if (Array.isArray(result.affected)) error.affected = result.affected;
     throw error;
   }
   return result;
@@ -56,6 +57,7 @@ function showLogin(message = "") {
   revision++;
   dayRevision++;
   currentDay = config = null;
+  clearContactNotice();
   if (editor.open) editor.close();
   for (const [, id] of views.values()) byId(id).hidden = true;
   for (const id of ["month-days", "selected-day", "dashboard-upcoming", "dashboard-unpaid", "dashboard-unpaid-total", "income-movements", "regular-days", "service-list", "editor-fields"]) {
@@ -180,6 +182,7 @@ function refreshSummary(day) {
 
 async function mutateDay(day, action) {
     const updated = await api("/api/reservas", "PUT", { ...action, date: day.date, version: day.version });
+  clearContactNotice();
   if (["citas", "disponibilidad"].includes(view) && selection === day.date) {
     currentDay = updated;
     renderDay(updated);
@@ -196,9 +199,69 @@ async function runAction(day, action, control) {
   control.disabled = true;
   try { await mutateDay(day, action); }
   catch (error) {
-    if (error.status === 409) await loadDay(day.date);
-    showError(error);
+    if (error.affected?.length) confirmAffectedBlock(day, action, error.affected);
+    else {
+      if (error.status === 409) await loadDay(day.date);
+      showError(error);
+    }
   } finally { saving = false; control.disabled = false; }
+}
+
+function confirmAffectedBlock(day, action, affected) {
+  const list = el("ul", undefined, "affected-list");
+  for (const { time, end, name } of affected) list.append(el("li", `${time}–${end} · ${name || "Cliente"}`));
+  openEditor({
+    title: "El bloqueo coincide con citas confirmadas",
+    context: "Las citas de la lista se mantienen. Si no puedes atenderlas, entra en Citas para cambiar su hora o cancelarlas y avisar al cliente.",
+    fields: [list], action: "Bloquear y mantener citas",
+    submit: async () => {
+      try { await mutateDay(day, { ...action, acknowledgeAffected: true }); }
+      catch (error) {
+        if (error.status === 409) {
+          await loadDay(day.date);
+          throw new Error("La agenda cambió. Vuelve a abrir el bloqueo para revisar las citas.");
+        }
+        throw error;
+      }
+    }
+  });
+}
+
+function whatsappNumber(phone) {
+  const value = (phone ?? "").trim().replace(/[\s().-]/g, "");
+  if (/^[6-9]\d{8}$/.test(value)) return "34" + value;
+  if (/^34[6-9]\d{8}$/.test(value)) return value;
+  if (/^(?:\+|00)[1-9]\d{7,14}$/.test(value)) return value.replace(/^(?:\+|00)/, "");
+  return "";
+}
+
+function clearContactNotice() {
+  byId("contact-notice").hidden = true;
+  byId("contact-notice-text").textContent = "";
+  byId("contact-whatsapp").hidden = true;
+  byId("contact-whatsapp").removeAttribute("href");
+}
+
+function showContactNotice({ row, newTime }) {
+  clearContactNotice();
+  const link = byId("contact-whatsapp");
+  const text = byId("contact-notice-text");
+  const number = whatsappNumber(row.phone);
+  if (number) {
+    const when = headings.format(asDate(row.date));
+    const message = newTime
+      ? `Hola, te escribimos desde BS BARBER. Hemos cambiado tu cita del ${when} de las ${row.time} a las ${newTime}. Si la nueva hora no te va bien, escríbenos por aquí.`
+      : `Hola, te escribimos desde BS BARBER. Hemos cancelado tu cita del ${when} a las ${row.time}. Sentimos las molestias. Si quieres elegir otra hora, escríbenos por aquí.`;
+    link.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
+    link.hidden = false;
+    text.textContent = "Abre WhatsApp para revisar y enviar el mensaje.";
+  } else {
+    text.textContent = row.phone
+      ? "El teléfono guardado no permite preparar el mensaje. Revisa el número o avisa al cliente por otra vía."
+      : "Esta cita no tiene teléfono. Si tienes otra forma de contactar con el cliente, avísale por esa vía.";
+  }
+  byId("contact-notice").hidden = false;
+  byId("contact-notice-title").focus();
 }
 
 function timeline(day) {
@@ -359,7 +422,12 @@ function openBooking(day, row) {
       field("name", "Nombre del cliente", { required: true, maxlength: 100, value: row?.name }),
       field("phone", "Teléfono", { type: "tel", maxlength: 40, value: row?.phone })
     ],
-    submit: (values) => mutateDay(day, { action: row ? "edit-booking" : "add-booking", appointmentId: row?.id, ...values })
+    submit: async (values) => {
+      const updated = await mutateDay(day, { action: row ? "edit-booking" : "add-booking", appointmentId: row?.id, ...values });
+      if (!row || row.time === values.time) return;
+      const changed = updated.appointments.find((item) => item.id === row.id);
+      if (changed) return { contact: { row: { ...row, phone: changed.phone }, newTime: changed.time } };
+    }
   });
 }
 
@@ -369,7 +437,10 @@ function confirmStatus(day, row, action) {
     title: cancel ? "Cancelar cita" : "Marcar como no presentado",
     context: `${row.name} · ${row.time}–${row.end}`,
     action: cancel ? "Confirmar cancelación" : "Confirmar",
-    submit: () => mutateDay(day, { action, appointmentId: row.id })
+    submit: async () => {
+      await mutateDay(day, { action, appointmentId: row.id });
+      if (cancel) return { contact: { row } };
+    }
   });
 }
 
@@ -447,6 +518,7 @@ function openService(service) {
 
 async function openView(moveFocus = false) {
   if (!session) return;
+  clearContactNotice();
   const requested = location.hash.slice(1);
   view = views.has(requested) ? requested : "resumen";
   const id = ++revision;
@@ -505,8 +577,9 @@ byId("editor-form").addEventListener("submit", async (event) => {
   byId("editor-save").disabled = byId("editor-close").disabled = true;
   byId("editor-error").textContent = "";
   try {
-    await editorSubmit(Object.fromEntries(new FormData(event.currentTarget)));
+    const result = await editorSubmit(Object.fromEntries(new FormData(event.currentTarget)));
     if (editor.open) editor.close();
+    if (result?.contact) showContactNotice(result.contact);
   } catch (error) {
     if (error.status === 401) showError(error);
     else byId("editor-error").textContent = error.message;
