@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 import { hasSession, sameOrigin } from "../lib/admin-session.js";
-import { bookingDuration, dayStarts, intersects, mergeOpenings, minutesOf, normalizeSchedule, occupies, startStatus, timeOf } from "../lib/availability.js";
+import { bookingDuration, dayStarts, intersects, mergeOpenings, minutesOf, normalizeSchedule, startStatus, timeOf } from "../lib/availability.js";
 import { publicServices, readConfig, serviceSnapshot } from "../lib/business-config.js";
 import { adminAppointment, cancelledAppointment, readPayment } from "../lib/appointments.js";
 const localClock = new Intl.DateTimeFormat("sv-SE", {
@@ -198,7 +198,7 @@ function adminDay(date, day, config) {
 function daySummary(date, day, config) {
   return {
     date, dayBlocked: day.dayBlocked,
-    bookings: day.bookings.filter(occupies).length,
+    bookings: day.bookings.filter(({ reservation }) => (reservation.status ?? "confirmed") === "confirmed").length,
     available: dayStarts(day, displayDuration(config)).filter((slot) => slot.status === "available").length
   };
 }

@@ -165,8 +165,8 @@ export function renderDashboard(report, today, editPayment) {
   const month = summarize(report.appointments, rangeFor(today, "month"));
   const pending = (rows) => rows.filter(({ status }) => status === "confirmed").length;
   metrics(byId("dashboard-metrics"), [
-    ["Cobrado hoy", money(day.collected)], ["Citas de hoy", day.appointments.length],
-    ["Pendientes hoy", pending(day.appointments)], ["Cobrado este mes", money(month.collected)]
+    ["Cobrado hoy", money(day.collected)], ["Citas por atender hoy", pending(day.appointments)],
+    ["Citas completadas hoy", day.completed.length], ["Cobrado este mes", money(month.collected)]
   ]);
   const unpaid = report.unpaid ?? [];
   byId("dashboard-unpaid-total").textContent = unpaid.length ? money(sum(unpaid)) + " pendientes" : "";

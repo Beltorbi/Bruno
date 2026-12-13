@@ -127,7 +127,7 @@ function renderCalendar() {
     date.setAttribute("aria-pressed", String(selection === day.date));
     if (day.date === today) date.setAttribute("aria-current", "date");
     const state = day.dayBlocked ? "bloqueado" : day.available ? "con horas disponibles" : "sin horas disponibles";
-    date.setAttribute("aria-label", `${headings.format(asDate(day.date))}, ${day.bookings} citas, ${state}`);
+    date.setAttribute("aria-label", `${headings.format(asDate(day.date))}, ${day.bookings} citas por atender, ${state}`);
     date.append(el("strong", Number(day.date.slice(-2))));
     if (day.bookings) date.append(el("span", day.bookings + (day.bookings === 1 ? " cita" : " citas"), "month-count"));
     cells.push(date);
@@ -174,7 +174,7 @@ async function loadDay(date, focus = false) {
 function refreshSummary(day) {
   monthSummary = monthSummary.map((item) => item.date !== day.date ? item : {
     date: day.date, dayBlocked: day.dayBlocked,
-    bookings: day.appointments.filter(({ status }) => ["confirmed", "completed"].includes(status)).length,
+    bookings: day.appointments.filter(({ status }) => status === "confirmed").length,
     available: day.slots.filter(({ status }) => status === "available").length
   });
   renderCalendar();
