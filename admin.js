@@ -1,24 +1,41 @@
-const byId = (id) => document.getElementById(id);
+import { byId, el, button, money, states, methods, rangeFor, renderDashboard, renderIncome, dataTable, movementsCsv } from "./admin-reports.js";
+
+const views = new Map([
+  ["resumen", ["Resumen", "dashboard"]], ["citas", ["Citas", "agenda"]],
+  ["disponibilidad", ["Disponibilidad", "agenda"]], ["ingresos", ["Ingresos", "income"]],
+  ["servicios", ["Servicios", "services"]]
+]);
+const statusMessage = byId("status");
 const login = byId("login");
 const logout = byId("logout");
-const statusMessage = byId("status");
-const agenda = byId("agenda");
+const editor = byId("editor");
 const monthDays = byId("month-days");
 const selectedDay = byId("selected-day");
-const dialog = byId("delete-dialog");
-const previous = byId("previous-month");
-const next = byId("next-month");
-const madridDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", dateStyle: "short" });
+const local = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", dateStyle: "short" });
 const headings = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", dateStyle: "full" });
-const monthFormat = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
-const today = madridDate.format(new Date());
-let month = new Date(today.slice(0, 7) + "-01T00:00:00Z");
-let selection = "";
-let monthRequest = 0;
-let dayRequest = 0;
+const months = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
+const today = local.format(new Date());
+const asDate = (key) => new Date(key + "T00:00:00Z");
+const minute = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const clock = (value) => String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
+const labels = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const weekOrder = [1, 2, 3, 4, 5, 6, 0];
+let view = "resumen";
+let session = false;
+let revision = 0;
+let dayRevision = 0;
+let selection = today;
+let month = asDate(today.slice(0, 7) + "-01");
 let monthSummary = [];
-let pendingDelete;
+let currentDay;
+let config;
 let saving = false;
+let appointmentFilter = "all";
+let editorSubmit;
+let quickAction;
+let period = "month";
+let periodShift = 0;
+let exportedRows = [];
 
 async function api(url, method = "GET", data) {
   const response = await fetch(url, {
@@ -35,247 +52,544 @@ async function api(url, method = "GET", data) {
 }
 
 function showLogin(message = "") {
-  monthRequest++;
-  dayRequest++;
-  monthDays.replaceChildren();
-  selectedDay.replaceChildren();
-  agenda.hidden = logout.hidden = true;
+  session = false;
+  revision++;
+  dayRevision++;
+  currentDay = config = null;
+  if (editor.open) editor.close();
+  for (const [, id] of views.values()) byId(id).hidden = true;
+  for (const id of ["month-days", "selected-day", "dashboard-upcoming", "income-movements", "regular-days", "service-list", "editor-fields"]) {
+    byId(id).replaceChildren();
+  }
+  byId("editor-context").textContent = "";
+  byId("admin-nav").hidden = logout.hidden = byId("dashboard-date").hidden = true;
+  byId("page-title").textContent = "Administración";
   login.hidden = false;
   statusMessage.textContent = message;
   byId("password").focus();
 }
 
-function renderSlot(day, slot) {
-  const card = byId("slot-template").content.firstElementChild.cloneNode(true);
-  const { appointment, time } = slot;
-  card.querySelector(".slot-time").textContent = time;
-  card.querySelector(".slot-state").textContent = "Reservada";
-  if (appointment) {
-    card.querySelector(".slot-service").textContent = appointment.service;
-    card.querySelector(".slot-customer").textContent = [appointment.name, appointment.phone].filter(Boolean).join(" · ");
-    const deleteButton = card.querySelector(".slot-delete");
-    deleteButton.hidden = false;
-    deleteButton.addEventListener("click", () => {
-      pendingDelete = { day, time, appointmentId: appointment.id };
-      byId("delete-description").textContent = appointment.name + " · " +
-        headings.format(new Date(day.date + "T00:00:00Z")) + " · " + time;
-      dialog.returnValue = "";
-      dialog.showModal();
-    });
-  }
-  return card;
+function showError(error) {
+  if (error.status === 401) showLogin("Tu sesión no está activa. Vuelve a entrar.");
+  else statusMessage.textContent = error.message;
 }
 
-function renderDay(day) {
-  const card = byId("day-template").content.firstElementChild.cloneNode(true);
-  card.dataset.date = day.date;
-  const title = card.querySelector("h3");
-  const date = headings.format(new Date(day.date + "T00:00:00Z"));
-  title.textContent = date[0].toUpperCase() + date.slice(1);
-  title.tabIndex = -1;
-  card.querySelector(".day-note").textContent = day.dayBlocked ? "Día bloqueado" :
-    day.slots.length ? "" : "Sin horas publicadas";
-  const toggle = card.querySelector(".day-toggle");
-  toggle.textContent = day.dayBlocked ? "Desbloquear día" : "Bloquear día";
-  toggle.addEventListener("click", () => updateDay(day, { action: "block-day", blocked: !day.dayBlocked }, toggle));
-  const bookings = day.slots.filter(({ appointment }) => appointment);
-  card.querySelector(".slots").append(...bookings.map((slot) => renderSlot(day, slot)));
-  card.querySelector(".empty-bookings").hidden = bookings.length > 0;
-  const openingHours = (day.openings ?? []).map(({ start, end }) => start + "–" + end);
-  card.querySelector(".opening-hours").textContent = openingHours.length ? "Horario publicado: " + openingHours.join(", ") : "";
-  const labels = { booked: "reservada", blocked: "bloqueada", overlap: "se solapa con una reserva", available: "disponible" };
-  for (const { time, status } of day.slots) {
-    const cell = document.createElement("span");
-    cell.className = "start-time";
-    cell.dataset.available = String(status === "available");
-    cell.textContent = time;
-    cell.title = labels[status];
-    cell.setAttribute("aria-label", time + ", " + labels[status]);
-    card.querySelector(".start-times").append(cell);
+async function getConfig() {
+  return api("/api/negocio?admin=1");
+}
+
+async function saveConfig(next) {
+  try {
+    config = await api("/api/negocio", "PUT", next);
+    statusMessage.textContent = "Configuración guardada.";
+  } catch (error) {
+    if (error.status === 409) config = await getConfig();
+    throw error;
   }
-  const blocks = day.blocks ?? [];
-  card.querySelector(".empty-blocks").hidden = blocks.length > 0;
-  for (const { id, start, end } of blocks) {
-    const row = document.createElement("li");
-    const range = document.createElement("span");
-    range.textContent = start + "–" + end;
-    const unblock = document.createElement("button");
-    unblock.type = "button";
-    unblock.className = "button secondary";
-    unblock.textContent = "Desbloquear tramo";
-    unblock.setAttribute("aria-label", "Desbloquear tramo de " + start + " a " + end);
-    unblock.addEventListener("click", () => updateDay(day, { action: "unblock-range", blockId: id }, unblock));
-    row.append(range, unblock);
-    card.querySelector(".blocked-ranges").append(row);
+}
+
+async function fetchReport(from, through, dashboard = false) {
+  return api(`/api/negocio?admin=report&from=${from}&through=${through}&dashboard=${dashboard ? 1 : 0}`);
+}
+
+async function loadDashboard(id) {
+  const week = rangeFor(today, "week");
+  const monthRange = rangeFor(today, "month");
+  const report = await fetchReport([week.start, monthRange.start].sort()[0],
+    [week.end, monthRange.end].sort().at(-1), true);
+  if (id !== revision) return;
+  renderDashboard(report, today);
+}
+
+async function loadIncome(id) {
+  const range = rangeFor(today, period, periodShift);
+  const before = rangeFor(today, period, periodShift - 1);
+  byId("period-title").textContent = range.label;
+  byId("period-next").disabled = periodShift === 0;
+  byId("export-income").disabled = true;
+  for (const control of document.querySelectorAll("[data-period]")) {
+    control.setAttribute("aria-pressed", String(control.dataset.period === period));
   }
-  for (const form of card.querySelectorAll(".range-form")) {
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const { start, end } = form.elements;
-      updateDay(day, { action: form.dataset.action, start: start.value, end: end.value }, form.querySelector("button"));
-    });
-  }
-  return card;
+  const report = await fetchReport(before.start, range.end);
+  if (id !== revision) return;
+  exportedRows = renderIncome(report, range, before, (row) => openPayment(row, null));
+  byId("export-income").disabled = !exportedRows.length;
 }
 
 function renderCalendar() {
   const cells = [];
-  for (let i = 0; i < (month.getUTCDay() + 6) % 7; i++) {
-    const blank = document.createElement("span");
-    blank.setAttribute("aria-hidden", "true");
-    cells.push(blank);
-  }
+  for (let i = 0; i < (month.getUTCDay() + 6) % 7; i++) cells.push(el("span"));
   for (const day of monthSummary) {
-    const date = document.createElement("button");
-    date.type = "button";
-    date.className = "month-date";
-    date.dataset.date = day.date;
+    const date = button(undefined, () => loadDay(day.date, true), "month-date");
     date.dataset.state = day.dayBlocked ? "blocked" : day.available ? "open" : "closed";
     date.setAttribute("aria-pressed", String(selection === day.date));
     if (day.date === today) date.setAttribute("aria-current", "date");
-    const when = headings.format(new Date(day.date + "T00:00:00Z"));
-    const state = day.dayBlocked ? "día bloqueado" : day.available ? "con horas disponibles" : "sin horas disponibles";
-    date.setAttribute("aria-label", `${when}, ${day.bookings} reservas, ${state}`);
-    const number = document.createElement("strong");
-    number.textContent = String(Number(day.date.slice(-2)));
-    date.append(number);
-    if (day.bookings) {
-      const count = document.createElement("span");
-      count.className = "month-count";
-      count.textContent = `${day.bookings} cita${day.bookings === 1 ? "" : "s"}`;
-      date.append(count);
-    }
-    date.addEventListener("click", () => loadDay(day.date, true));
+    const state = day.dayBlocked ? "bloqueado" : day.available ? "con horas disponibles" : "sin horas disponibles";
+    date.setAttribute("aria-label", `${headings.format(asDate(day.date))}, ${day.bookings} citas, ${state}`);
+    date.append(el("strong", Number(day.date.slice(-2))));
+    if (day.bookings) date.append(el("span", day.bookings + (day.bookings === 1 ? " cita" : " citas"), "month-count"));
     cells.push(date);
   }
   monthDays.replaceChildren(...cells);
 }
 
-async function loadMonth() {
-  const id = ++monthRequest;
-  ++dayRequest;
-  selection = "";
-  monthSummary = [];
-  byId("month-title").textContent = monthFormat.format(month);
-  selectedDay.replaceChildren();
+async function loadMonth(id) {
+  byId("month-title").textContent = months.format(month);
   monthDays.replaceChildren();
-  statusMessage.textContent = "Consultando el calendario…";
-  try {
-    const result = await api("/api/reservas?admin=1&month=" + month.toISOString().slice(0, 7));
-    if (id !== monthRequest) return;
-    monthSummary = result.days;
-    renderCalendar();
-    statusMessage.textContent = "";
-  } catch (error) {
-    if (id !== monthRequest) return;
-    if (error.status === 401) showLogin("Inicia sesión para consultar la agenda.");
-    else statusMessage.textContent = error.message;
-  }
+  selectedDay.replaceChildren();
+  const result = await api("/api/reservas?admin=1&month=" + month.toISOString().slice(0, 7));
+  if (id !== revision) return;
+  monthSummary = result.days;
+  renderCalendar();
+  if (monthSummary.some((item) => item.date === selection)) await loadDay(selection);
 }
 
-async function loadDay(date, moveFocus = false, message = "") {
-  if (saving && moveFocus) return;
-  const id = ++dayRequest;
+async function loadDay(date, focus = false) {
+  if (saving && focus) return;
+  const id = ++dayRevision;
+  const page = revision;
   selection = date;
-  for (const button of monthDays.querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.date === date));
-  }
+  currentDay = null;
+  renderCalendar();
   selectedDay.replaceChildren();
-  statusMessage.textContent = "Consultando las horas…";
   try {
     const day = await api("/api/reservas?admin=1&date=" + date);
-    if (id !== dayRequest) return;
-    const card = renderDay(day);
-    selectedDay.replaceChildren(card);
-    statusMessage.textContent = message;
-    if (moveFocus) card.querySelector("h3").focus();
+    if (id !== dayRevision || page !== revision) return;
+    currentDay = day;
+    renderDay(day, focus);
+    if (quickAction === "add" && view === "citas") {
+      quickAction = null;
+      openBooking(day);
+    } else if (quickAction === "block" && view === "disponibilidad") {
+      quickAction = null;
+      selectedDay.querySelector('[data-action="block-range"] input').focus();
+    }
   } catch (error) {
-    if (id !== dayRequest) return;
-    if (error.status === 401) showLogin("Tu sesión ha caducado. Vuelve a entrar.");
-    else statusMessage.textContent = error.message;
+    if (page === revision && id === dayRevision) showError(error);
   }
 }
 
-function refreshDaySummary(day) {
-  monthSummary = monthSummary.map((item) => item.date === day.date ? {
+function refreshSummary(day) {
+  monthSummary = monthSummary.map((item) => item.date !== day.date ? item : {
     date: day.date, dayBlocked: day.dayBlocked,
-    bookings: day.slots.filter(({ status }) => status === "booked").length,
-    available: day.dayBlocked ? 0 : day.slots.filter(({ status }) => status === "available").length
-  } : item);
+    bookings: day.appointments.filter(({ status }) => ["confirmed", "completed"].includes(status)).length,
+    available: day.slots.filter(({ status }) => status === "available").length
+  });
   renderCalendar();
 }
 
-async function updateDay(day, action, button) {
-  if (saving || agenda.hidden) return;
-  saving = true;
-  previous.disabled = next.disabled = logout.disabled = true;
-  if (button) button.disabled = true;
-  try {
+async function mutateDay(day, action) {
     const updated = await api("/api/reservas", "PUT", { ...action, date: day.date, version: day.version });
-    const replacement = renderDay(updated);
-    selectedDay.replaceChildren(replacement);
-    refreshDaySummary(updated);
-    replacement.querySelector("h3").focus({ preventScroll: true });
-    statusMessage.textContent = action.action === "delete-booking" ? "Cita borrada." : "Agenda actualizada.";
-  } catch (error) {
-    if (error.status === 401) showLogin("Tu sesión ha caducado. Vuelve a entrar.");
-    else if (error.status === 409) await loadDay(day.date, false, error.message);
-    else statusMessage.textContent = error.message;
-  } finally {
-    saving = false;
-    previous.disabled = next.disabled = logout.disabled = false;
-    if (button) button.disabled = false;
+  if (["citas", "disponibilidad"].includes(view) && selection === day.date) {
+    currentDay = updated;
+    renderDay(updated);
+    refreshSummary(updated);
   }
+  statusMessage.textContent = action.action === "complete-booking" ? "Cita completada." :
+    action.action === "edit-payment" ? "Cobro actualizado." : "Agenda actualizada.";
+  return updated;
 }
 
-dialog.addEventListener("close", () => {
-  const selected = pendingDelete;
-  pendingDelete = null;
-  if (dialog.returnValue === "delete" && selected) {
-    updateDay(selected.day, { action: "delete-booking", time: selected.time, appointmentId: selected.appointmentId });
-  }
-});
+async function runAction(day, action, control) {
+  if (saving) return;
+  saving = true;
+  control.disabled = true;
+  try { await mutateDay(day, action); }
+  catch (error) {
+    if (error.status === 409) await loadDay(day.date);
+    showError(error);
+  } finally { saving = false; control.disabled = false; }
+}
 
-for (const [button, direction] of [[previous, -1], [next, 1]]) {
-  button.addEventListener("click", () => {
-    month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + direction, 1));
-    loadMonth();
+function timeline(day) {
+  const intervals = (items) => items.map(({ start, end }) => ({ start: minute(start), end: minute(end) }));
+  const openings = intervals(day.openings);
+  const blocks = intervals(day.blocks);
+  const bookings = day.appointments.filter(({ status }) => status === "confirmed" || status === "completed")
+    .map(({ time, end, id }) => ({ start: minute(time), end: minute(end), id }));
+  const boundaries = [...new Set([...openings, ...blocks, ...bookings].flatMap(({ start, end }) => [start, end]))].sort((a, b) => a - b);
+  const result = [];
+  for (let i = 0; i < boundaries.length - 1; i++) {
+    const start = boundaries[i], end = boundaries[i + 1];
+    const covers = (range) => range.start <= start && end <= range.end;
+    const occupied = bookings.find(covers);
+    const open = openings.some(covers);
+    const state = occupied ? "Reservado" : blocks.some(covers) || (open && day.dayBlocked) ? "Bloqueado" : open ? "Disponible" : "";
+    if (!state) continue;
+    const previous = result.at(-1);
+    if (previous?.state === state && previous.end === start && previous.id === occupied?.id) previous.end = end;
+    else result.push({ start, end, state, id: occupied?.id });
+  }
+  return result;
+}
+
+function renderAvailability(day, card) {
+  const opening = day.openings.map(({ start, end }) => start + "–" + end).join(", ");
+  card.querySelector(".opening-hours").textContent = opening ? "Horario del día: " + opening : "Sin horario publicado";
+  const [first] = day.openings;
+  if (first) {
+    const form = card.querySelector('[data-action="set-hours"]');
+    form.elements.start.value = first.start;
+    form.elements.end.value = first.end;
+  }
+  const segments = timeline(day);
+  const lines = segments.map(({ start, end, state }) => {
+    const line = el("li");
+    line.append(el("strong", clock(start) + "–" + clock(end)), el("span", state, state === "Reservado" ? "reserved" : undefined));
+    return line;
+  });
+  if (!segments.length) lines.push(el("li", "No hay horas publicadas para este día.", "muted"));
+  card.querySelector(".timeline").append(...lines);
+  card.querySelector(".empty-blocks").hidden = day.blocks.length > 0;
+  for (const { id, start, end } of day.blocks) {
+    const row = el("li");
+    row.append(el("span", start + "–" + end), button("Desbloquear", (event) =>
+      runAction(day, { action: "unblock-range", blockId: id }, event.currentTarget)));
+    card.querySelector(".blocked-ranges:not(.timeline)").append(row);
+  }
+  for (const form of card.querySelectorAll(".range-form")) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const { start, end } = form.elements;
+      runAction(day, { action: form.dataset.action, start: start.value, end: end.value }, form.querySelector("button"));
+    });
+  }
+  const reset = card.querySelector(".reset-hours");
+  reset.hidden = day.usesRegular;
+  reset.addEventListener("click", () => runAction(day, { action: "reset-hours" }, reset));
+}
+
+function renderAppointments(day, card) {
+  const filter = card.querySelector(".appointment-filter");
+  filter.value = appointmentFilter;
+  const render = () => {
+    const rows = day.appointments.filter((item) => filter.value === "all" || item.status === filter.value);
+    dataTable(card.querySelector(".appointment-list"), ["Horario", "Cliente", "Servicio", "Estado", "Importe", "Acciones"], rows.map((row) => {
+      const customer = el("div", row.name || "—");
+      if (row.phone) customer.append(el("p", row.phone, "muted"));
+      const state = el("span", states[row.status], "badge");
+      state.dataset.state = row.status;
+      if (row.status === "completed") state.append(el("p", row.payment?.paidOn ? "Cobrada" : "Pendiente", "muted"));
+      const actions = el("div", undefined, "section-actions");
+      if (row.status === "confirmed") {
+        actions.append(button("Finalizar cita", () => openPayment(row, day), "button"),
+          button("Editar", () => openBooking(day, row)),
+          button("Cancelar", () => confirmStatus(day, row, "cancel-booking")),
+          button("No presentado", () => confirmStatus(day, row, "no-show")));
+      } else if (row.status === "completed") {
+        actions.append(button(row.payment?.paidOn ? "Corregir cobro" : "Registrar cobro", () => openPayment(row, day)));
+      }
+      return [row.time + "–" + row.end, customer, row.service.name, state, money(row.payment?.cents ?? row.service.cents), actions];
+    }), "No hay citas con este estado para este día.");
+  };
+  filter.addEventListener("change", () => { appointmentFilter = filter.value; render(); });
+  render();
+}
+
+function renderDay(day, focus = false) {
+  if (!day) return;
+  const card = byId("day-template").content.firstElementChild.cloneNode(true);
+  const title = card.querySelector("h3");
+  const heading = headings.format(asDate(day.date));
+  title.textContent = heading[0].toUpperCase() + heading.slice(1);
+  title.tabIndex = -1;
+  const availability = view === "disponibilidad";
+  const add = card.querySelector(".day-add");
+  const toggle = card.querySelector(".day-toggle");
+  add.hidden = availability;
+  toggle.hidden = !availability;
+  card.querySelector(".day-appointments").hidden = availability;
+  card.querySelector(".day-availability").hidden = !availability;
+  if (availability) {
+    card.querySelector(".day-note").textContent = day.dayBlocked ? "Día bloqueado" : "";
+    toggle.textContent = day.dayBlocked ? "Desbloquear día" : "Bloquear día";
+    toggle.addEventListener("click", () => runAction(day, { action: "block-day", blocked: !day.dayBlocked }, toggle));
+    renderAvailability(day, card);
+  } else {
+    add.addEventListener("click", () => openBooking(day));
+    renderAppointments(day, card);
+  }
+  selectedDay.replaceChildren(card);
+  if (focus) title.focus();
+}
+
+function field(name, label, options = {}) {
+  const wrapper = el("label", label);
+  const input = el(options.items ? "select" : "input");
+  input.name = name;
+  if (options.items) {
+    for (const [value, text] of options.items) input.append(new Option(text, value));
+  } else {
+    input.type = options.type ?? "text";
+    if (options.min !== undefined) input.min = options.min;
+    if (options.step !== undefined) input.step = options.step;
+    if (options.max !== undefined) input.max = options.max;
+    if (options.maxlength) input.maxLength = options.maxlength;
+  }
+  if (options.type === "checkbox") input.checked = Boolean(options.value);
+  else input.value = options.value ?? "";
+  input.required = Boolean(options.required);
+  wrapper.append(input);
+  return wrapper;
+}
+
+function openEditor({ title, context = "", fields = [], action = "Guardar", submit }) {
+  byId("editor-title").textContent = title;
+  const description = byId("editor-context");
+  description.textContent = context;
+  description.hidden = !context;
+  byId("editor-fields").replaceChildren(...fields);
+  byId("editor-error").textContent = "";
+  byId("editor-save").textContent = action;
+  editorSubmit = submit;
+  if (!editor.open) editor.showModal();
+}
+
+function openBooking(day, row) {
+  const services = config.services.filter(({ active }) => active).map((service) => [service.id,
+    service.name + " · " + money(service.cents) + " · " + service.duration + " min"]);
+  const serviceOptions = row ? [["", "Conservar " + row.service.name + " · " + money(row.service.cents) + " · " + row.service.duration + " min"],
+    ...services.filter(([id]) => id !== row.service.id)] : services;
+  openEditor({
+    title: row ? "Editar cita" : "Añadir cita", context: headings.format(asDate(day.date)),
+    fields: [
+      field("time", "Hora de inicio", { type: "time", required: true,
+        value: row?.time ?? day.slots.find(({ status }) => status === "available")?.time }),
+      field("serviceId", "Servicio", { items: serviceOptions, required: !row, value: row ? "" : serviceOptions[0]?.[0] }),
+      field("name", "Nombre del cliente", { required: true, maxlength: 100, value: row?.name }),
+      field("phone", "Teléfono", { type: "tel", maxlength: 40, value: row?.phone })
+    ],
+    submit: (values) => mutateDay(day, { action: row ? "edit-booking" : "add-booking", appointmentId: row?.id, ...values })
   });
 }
 
-function openAgenda() {
-  login.hidden = true;
-  agenda.hidden = logout.hidden = false;
-  loadMonth();
+function confirmStatus(day, row, action) {
+  const cancel = action === "cancel-booking";
+  openEditor({
+    title: cancel ? "Cancelar cita" : "Marcar como no presentado",
+    context: `${row.name} · ${row.time}–${row.end}`,
+    action: cancel ? "Confirmar cancelación" : "Confirmar",
+    submit: () => mutateDay(day, { action, appointmentId: row.id })
+  });
 }
 
-login.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = login.querySelector("button");
-  const password = byId("password");
-  button.disabled = true;
+function openPayment(row, day) {
+  const completed = row.status === "completed";
+  const pending = completed && !row.payment?.paidOn;
+  const method = field("method", "Método de pago", { items: Object.entries(methods), value: row.payment?.method ?? "cash" });
+  const toggle = field("pending", "Pago pendiente", { type: "checkbox", value: pending });
+  method.hidden = pending;
+  toggle.querySelector("input").addEventListener("change", (event) => { method.hidden = event.target.checked; });
+  openEditor({
+    title: completed ? (pending ? "Registrar cobro" : "Corregir cobro") : "Finalizar cita",
+    context: row.service.name + " · " + row.date + " · " + row.time,
+    action: completed ? "Guardar cobro" : "Guardar y finalizar",
+    fields: [field("amount", "Importe (€)", { type: "number", min: 0, max: 100000, step: ".01", required: true,
+      value: (row.payment?.cents ?? row.service.cents) / 100 }), method, toggle],
+    submit: async (values) => {
+      const latest = day ?? await api("/api/reservas?admin=1&date=" + row.date);
+      await mutateDay(latest, { action: completed ? "edit-payment" : "complete-booking", appointmentId: row.id,
+        cents: Math.round(Number(values.amount) * 100), method: values.method, pending: values.pending === "on" });
+      if (view === "ingresos") await loadIncome(revision);
+    }
+  });
+}
+
+function renderRegular() {
+  const rows = weekOrder.map((day) => {
+    const [range] = config.hours[day];
+    const active = field(`day-${day}`, labels[day], { type: "checkbox", value: Boolean(range) });
+    const start = field(`start-${day}`, "Apertura", { type: "time", required: true, value: range ? clock(range.start) : "10:00" });
+    const end = field(`end-${day}`, "Cierre", { type: "time", required: true, value: range ? clock(range.end) : "21:00" });
+    const toggle = () => {
+      const disabled = !active.querySelector("input").checked;
+      start.querySelector("input").disabled = end.querySelector("input").disabled = disabled;
+    };
+    active.querySelector("input").addEventListener("change", toggle);
+    toggle();
+    const row = el("div", undefined, "regular-row");
+    row.append(active, start, end);
+    return row;
+  });
+  byId("regular-days").replaceChildren(...rows);
+}
+
+function renderServices() {
+  dataTable(byId("service-list"), ["Servicio", "Precio", "Duración", "Estado", "Acción"], config.services.map((service) =>
+    [service.name, money(service.cents), service.duration + " min", service.active ? (service.visible ? "Activo · Visible" : "Activo · Oculto") : "Inactivo",
+      button("Editar", () => openService(service))]), "Todavía no hay servicios.");
+  const input = byId("interval-form").elements.interval;
+  input.replaceChildren(...[5, 10, 15, 20, 30, 45, 60].map((value) => new Option(value + " min", value)));
+  input.value = config.interval;
+}
+
+function openService(service) {
+  openEditor({
+    title: service ? "Editar servicio" : "Añadir servicio",
+    fields: [
+      field("name", "Nombre", { required: true, maxlength: 80, value: service?.name }),
+      field("amount", "Precio (€)", { type: "number", min: 0, max: 100000, step: ".01", required: true, value: (service?.cents ?? 1000) / 100 }),
+      field("duration", "Duración (min)", { type: "number", min: 5, max: 480, required: true, value: service?.duration ?? 45 }),
+      field("active", "Servicio activo", { type: "checkbox", value: service?.active ?? true }),
+      field("visible", "Visible en la web", { type: "checkbox", value: service?.visible ?? true })
+    ],
+    submit: async (values) => {
+      const item = { id: service?.id ?? crypto.randomUUID(), name: values.name,
+        cents: Math.round(Number(values.amount) * 100), duration: Number(values.duration),
+        active: values.active === "on", visible: values.visible === "on" };
+      const services = service ? config.services.map((entry) => entry.id === item.id ? item : entry) : [...config.services, item];
+      await saveConfig({ ...config, services });
+      renderServices();
+    }
+  });
+}
+
+async function openView(moveFocus = false) {
+  if (!session) return;
+  const requested = location.hash.slice(1);
+  view = views.has(requested) ? requested : "resumen";
+  const id = ++revision;
+  const [title, pane] = views.get(view);
+  byId("page-title").textContent = title;
+  byId("dashboard-date").hidden = view !== "resumen";
+  byId("dashboard-date").textContent = headings.format(asDate(today));
+  for (const [, section] of views.values()) byId(section).hidden = section !== pane;
+  for (const link of document.querySelectorAll("[data-view]")) {
+    if (link.dataset.view === view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  byId("regular-settings").hidden = view !== "disponibilidad";
+  if (moveFocus) byId("page-title").focus();
+  statusMessage.textContent = "Cargando…";
   try {
-    await api("/api/admin-session", "POST", { password: password.value });
-    openAgenda();
+    if (view === "resumen") await loadDashboard(id);
+    else if (view === "ingresos") await loadIncome(id);
+    else {
+      const data = await getConfig();
+      if (id !== revision) return;
+      config = data;
+      if (view === "servicios") renderServices();
+      else {
+        byId("month-hint").textContent = view === "disponibilidad"
+          ? `Inicio de citas cada ${config.interval} min · La duración depende del servicio.`
+          : "Selecciona un día para consultar sus citas.";
+        if (view === "disponibilidad") renderRegular();
+        await loadMonth(id);
+      }
+    }
+    if (id === revision && statusMessage.textContent === "Cargando…") statusMessage.textContent = "";
   } catch (error) {
-    statusMessage.textContent = error.message;
-    password.focus();
+    if (id === revision) showError(error);
+  }
+}
+
+function openAgenda() {
+  session = true;
+  login.hidden = true;
+  byId("admin-nav").hidden = logout.hidden = false;
+  openView();
+}
+
+byId("editor-close").addEventListener("click", () => editor.close());
+editor.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
+editor.addEventListener("close", () => {
+  editorSubmit = null;
+  byId("editor-context").textContent = "";
+  byId("editor-fields").replaceChildren();
+});
+byId("editor-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editorSubmit || saving) return;
+  saving = true;
+  byId("editor-save").disabled = byId("editor-close").disabled = true;
+  byId("editor-error").textContent = "";
+  try {
+    await editorSubmit(Object.fromEntries(new FormData(event.currentTarget)));
+    if (editor.open) editor.close();
+  } catch (error) {
+    if (error.status === 401) showError(error);
+    else byId("editor-error").textContent = error.message;
   } finally {
-    password.value = "";
-    button.disabled = false;
+    saving = false;
+    byId("editor-save").disabled = byId("editor-close").disabled = false;
   }
 });
 
+for (const [id, direction] of [["previous-month", -1], ["next-month", 1]]) {
+  byId(id).addEventListener("click", () => {
+    if (saving) return;
+    month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + direction, 1));
+    selection = month.toISOString().slice(0, 10);
+    openView();
+  });
+}
+for (const control of document.querySelectorAll("[data-period]")) {
+  control.addEventListener("click", () => { period = control.dataset.period; periodShift = 0; openView(); });
+}
+byId("period-prev").addEventListener("click", () => { periodShift--; openView(); });
+byId("period-next").addEventListener("click", () => { if (periodShift < 0) { periodShift++; openView(); } });
+byId("export-income").addEventListener("click", () => {
+  const range = rangeFor(today, period, periodShift);
+  const url = URL.createObjectURL(new Blob([movementsCsv(exportedRows)], { type: "text/csv;charset=utf-8" }));
+  const link = el("a");
+  link.href = url;
+  link.download = `ingresos-${range.start}-${range.end}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+for (const control of document.querySelectorAll("[data-quick]")) {
+  control.addEventListener("click", () => {
+    quickAction = control.dataset.quick;
+    selection = today;
+    month = asDate(today.slice(0, 7) + "-01");
+    location.hash = quickAction === "add" ? "citas" : "disponibilidad";
+  });
+}
+byId("add-service").addEventListener("click", () => { if (config) openService(); });
+byId("interval-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const control = event.currentTarget.querySelector("button");
+  control.disabled = true;
+  try { await saveConfig({ ...config, interval: Number(event.currentTarget.elements.interval.value) }); }
+  catch (error) { showError(error); }
+  finally { control.disabled = false; }
+});
+byId("regular-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const control = form.querySelector("button");
+  control.disabled = true;
+  try {
+    const hours = labels.map((_, day) => form.elements[`day-${day}`].checked ? [{
+      start: minute(form.elements[`start-${day}`].value), end: minute(form.elements[`end-${day}`].value)
+    }] : []);
+    await saveConfig({ ...config, hours });
+    await loadMonth(revision);
+  } catch (error) { showError(error); }
+  finally { control.disabled = false; }
+});
+window.addEventListener("hashchange", () => openView(true));
+window.setInterval(() => {
+  if (session && view === "resumen" && !document.hidden) {
+    const id = revision;
+    loadDashboard(id).catch((error) => { if (id === revision) showError(error); });
+  }
+}, 60000);
+
+login.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const control = login.querySelector("button");
+  const password = byId("password");
+  control.disabled = true;
+  try { await api("/api/admin-session", "POST", { password: password.value }); openAgenda(); }
+  catch (error) { statusMessage.textContent = error.message; password.focus(); }
+  finally { password.value = ""; control.disabled = false; }
+});
 logout.addEventListener("click", async () => {
   logout.disabled = true;
-  try {
-    await api("/api/admin-session", "DELETE");
-    showLogin("Sesión cerrada.");
-  } catch (error) {
-    statusMessage.textContent = error.message;
-  } finally {
-    logout.disabled = false;
-  }
+  try { await api("/api/admin-session", "DELETE"); showLogin("Sesión cerrada."); }
+  catch (error) { showError(error); }
+  finally { logout.disabled = false; }
 });
 
 api("/api/admin-session").then(openAgenda).catch((error) =>

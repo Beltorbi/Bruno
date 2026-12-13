@@ -10,21 +10,42 @@
   <script type="module" src="/admin.js"></script>
 </head>
 <body>
-  <header class="bar">
-    <div class="wrap bar-inner">
-      <a class="brand" href="/"><span aria-hidden="true">BS</span> BS BARBER</a>
+  <aside class="admin-sidebar">
+    <a class="brand" href="/"><span aria-hidden="true">BS</span> BS BARBER</a>
+    <nav id="admin-nav" aria-label="Administración" hidden>
+      <a href="#resumen" data-view="resumen">Resumen</a>
+      <a href="#citas" data-view="citas">Citas</a>
+      <a href="#disponibilidad" data-view="disponibilidad">Disponibilidad</a>
+      <a href="#ingresos" data-view="ingresos">Ingresos</a>
+      <a href="#servicios" data-view="servicios">Servicios</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="/">Ver web ↗</a>
       <button id="logout" type="button" class="button secondary" hidden>Cerrar sesión</button>
     </div>
-  </header>
+  </aside>
   <main class="wrap">
-    <h1>Administración</h1>
+    <div class="page-heading"><h1 id="page-title" tabindex="-1">Administración</h1><p id="dashboard-date" hidden></p></div>
     <p id="status" role="status">Comprobando la sesión…</p>
     <form class="card login" id="login" hidden>
       <label for="password">Contraseña de administración</label>
       <input id="password" name="password" type="password" autocomplete="current-password" maxlength="2048" required>
       <button class="button" type="submit">Entrar</button>
     </form>
-    <section id="agenda" aria-labelledby="month-title" hidden>
+    <section id="dashboard" aria-labelledby="page-title" hidden>
+      <div class="metrics" id="dashboard-metrics"></div>
+      <div class="dashboard-grid">
+        <section class="card"><h2>Próximas citas</h2><div id="dashboard-upcoming"></div><a class="button" href="#citas">Ver agenda</a></section>
+        <section class="card"><h2>Actividad de esta semana</h2><dl class="facts" id="dashboard-activity"></dl></section>
+        <section class="card"><h2>Ingresos de la semana</h2><div id="dashboard-chart"></div></section>
+        <section class="card quick-actions"><h2>Acciones rápidas</h2>
+          <button class="button" data-quick="add" type="button">Añadir cita</button>
+          <button class="button" data-quick="block" type="button">Bloquear horario</button>
+          <a class="button secondary" href="#citas">Abrir agenda</a>
+        </section>
+      </div>
+    </section>
+    <section id="agenda" class="agenda-layout" aria-labelledby="page-title" hidden>
       <div class="card month-card">
         <div class="month-nav">
           <button id="previous-month" type="button" class="button secondary" aria-label="Mes anterior">‹</button>
@@ -36,22 +57,71 @@
         </div>
         <div class="month-grid" id="month-days" role="group" aria-labelledby="month-title"></div>
         <p id="month-hint">Selecciona un día para consultar sus horas y reservas.</p>
+        <details id="regular-settings" hidden>
+          <summary>Configurar horario habitual</summary>
+          <form id="regular-form">
+            <div id="regular-days"></div>
+            <button type="submit" class="button">Guardar horario habitual</button>
+          </form>
+        </details>
       </div>
       <div id="selected-day"></div>
+    </section>
+    <section id="income" aria-labelledby="page-title" hidden>
+      <div class="card income-toolbar">
+        <div class="period-tabs" role="group" aria-label="Periodo de ingresos">
+          <button class="button secondary" type="button" data-period="day">Hoy</button>
+          <button class="button secondary" type="button" data-period="week">Semana</button>
+          <button class="button secondary" type="button" data-period="month">Mes</button>
+          <button class="button secondary" type="button" data-period="year">Año</button>
+        </div>
+        <div class="month-nav"><button id="period-prev" class="button secondary" type="button" aria-label="Periodo anterior">‹</button>
+          <h2 id="period-title"></h2><button id="period-next" class="button secondary" type="button" aria-label="Periodo siguiente">›</button></div>
+      </div>
+      <div class="metrics" id="income-metrics"></div>
+      <div class="dashboard-grid">
+        <section class="card"><h2>Evolución de los ingresos</h2><p id="income-comparison" class="muted"></p><div id="income-chart"></div></section>
+        <section class="card"><h2>Métodos de pago</h2><div id="income-methods"></div></section>
+        <section class="card"><h2>Ingresos por servicio</h2><div id="income-services"></div></section>
+        <section class="card"><h2>Día con más actividad</h2><p id="income-busiest"></p></section>
+      </div>
+      <section class="card movements"><div class="section-heading"><h2>Movimientos</h2>
+        <button id="export-income" class="button" type="button">Exportar CSV</button></div>
+        <div id="income-movements"></div>
+      </section>
+    </section>
+    <section id="services" aria-labelledby="page-title" hidden>
+      <section class="card"><div class="section-heading"><h2>Servicios disponibles</h2>
+        <button type="button" class="button" id="add-service">Añadir servicio</button></div>
+        <div id="service-list"></div>
+      </section>
+      <section class="card"><h2>Configuración de las reservas</h2>
+        <form id="interval-form" class="inline-form">
+          <label>Intervalo entre horas de inicio <select name="interval"></select></label>
+          <button class="button" type="submit">Guardar intervalo</button>
+        </form>
+      </section>
     </section>
   </main>
   <template id="day-template">
     <section class="card day">
       <header class="day-header">
         <div><h3></h3><span class="day-note"></span></div>
-        <button class="button secondary day-toggle" type="button"></button>
+        <div class="section-actions"><button class="button day-add" type="button">Añadir cita</button>
+          <button class="button secondary day-toggle" type="button"></button></div>
       </header>
+      <div class="day-appointments">
+        <label class="filter-label">Estado <select class="appointment-filter">
+          <option value="all">Todas</option><option value="confirmed">Confirmadas</option>
+          <option value="completed">Completadas</option><option value="cancelled">Canceladas</option>
+          <option value="no-show">No presentadas</option>
+        </select></label>
+        <div class="appointment-list"></div>
+      </div>
+      <div class="day-availability">
       <p class="opening-hours"></p>
-      <h4>Reservas</h4>
-      <ul class="slots"></ul>
-      <p class="empty-bookings">No hay reservas para este día.</p>
-      <h4>Horas de inicio</h4>
-      <div class="start-times" aria-label="Horas de inicio de citas"></div>
+      <h4>Vista de jornada</h4>
+      <ul class="blocked-ranges timeline"></ul>
       <h4>Tramos bloqueados</h4>
       <ul class="blocked-ranges"></ul>
       <p class="empty-blocks">No hay tramos bloqueados.</p>
@@ -60,29 +130,25 @@
         <label>Fin del bloqueo <input type="time" name="end" required></label>
         <button class="button secondary" type="submit">Bloquear tramo</button>
       </form>
-      <form class="range-form" data-action="open-range">
+      <form class="range-form" data-action="set-hours">
         <label>Apertura <input type="time" name="start" required></label>
         <label>Cierre <input type="time" name="end" required></label>
-        <button class="button" type="submit">Publicar horario</button>
+        <button class="button" type="submit">Guardar horario del día</button>
       </form>
+      <button class="button secondary reset-hours" type="button">Usar horario habitual</button>
+      </div>
     </section>
   </template>
-  <template id="slot-template">
-    <li class="slot">
-      <strong class="slot-time"></strong>
-      <div class="slot-info"><strong class="slot-service"></strong><p class="slot-customer"></p><span class="slot-state"></span></div>
-      <div class="slot-actions">
-        <button class="button secondary danger slot-delete" type="button" hidden>Borrar cita</button>
+  <dialog class="card" id="editor" aria-labelledby="editor-title">
+    <h2 id="editor-title"></h2>
+    <p class="muted" id="editor-context" hidden></p>
+    <form id="editor-form">
+      <div id="editor-fields"></div>
+      <p id="editor-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button secondary" id="editor-close" type="button">Volver</button>
+        <button class="button" id="editor-save" type="submit">Guardar</button>
       </div>
-    </li>
-  </template>
-  <dialog class="card" id="delete-dialog" aria-labelledby="delete-title">
-    <h2 id="delete-title">¿Borrar la cita?</h2>
-    <p id="delete-description"></p>
-    <p>La cita aparecerá como cancelada para el cliente.</p>
-    <form method="dialog" class="dialog-actions">
-      <button class="button secondary" value="keep" autofocus>Mantener cita</button>
-      <button class="button danger" value="delete">Borrar cita</button>
     </form>
   </dialog>
 </body>

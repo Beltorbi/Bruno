@@ -104,7 +104,8 @@
     .booking-error { color: #ffaaaa; }
     .booking-summary { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
     .booking-summary > p:last-child { padding-top: 8px; border-top: 1px solid var(--line); }
-    .booking-service-row { display: flex; gap: 10px; align-items: center; }
+    .booking-service-choice { display: grid; width: 100%; gap: 5px; font-weight: 750; }
+    .booking-service-choice select { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
     .booking-price { color: var(--accent); white-space: nowrap; }
     #booking-submit { margin-top: 4px; }
     .booking[data-step="confirmed"] .appointment { justify-content: center; align-items: center; text-align: center; }
@@ -311,20 +312,15 @@
           <span class="booking-check" aria-hidden="true">✓</span>
           <h3 id="booking-panel-title" tabindex="-1">Elige un día para consultar las horas</h3>
           <p id="booking-date-label" hidden></p>
+          <label class="booking-service-choice" id="booking-service-choice" hidden>Servicio
+            <select id="booking-service" disabled></select>
+          </label>
           <p class="muted" id="booking-status" role="status">Selecciona una fecha en el calendario para ver las horas disponibles.</p>
           <div class="booking-hours" id="booking-hours" role="group" aria-label="Horas" hidden></div>
           <form id="booking-form" novalidate hidden>
             <fieldset>
               <div class="booking-summary">
-                <label for="booking-service">Servicio</label>
-                <div class="booking-service-row">
-                  <select id="booking-service" name="service">
-                    <option value="corte" data-price="10 €">Corte de pelo</option>
-                    <option value="cejas" data-price="10 €">Corte de pelo + cejas</option>
-                    <option value="barba" data-price="11 €">Corte de pelo + barba</option>
-                  </select>
-                  <strong class="booking-price" id="booking-price">10 €</strong>
-                </div>
+                <div><strong id="booking-service-name"></strong> · <strong class="booking-price" id="booking-price"></strong></div>
                 <p id="booking-review-when"></p>
               </div>
               <label for="booking-name">Nombre <small>(obligatorio)</small></label>
@@ -424,12 +420,10 @@
 
   <script>
     // Rellena estos campos con los datos que Bruno quiera publicar.
-    // horarios y precios admiten pares de textos: [día o periodo, horario] y [servicio, precio].
+    // Horario de respaldo si la configuración publicada no carga.
     // mapa es la URL del mapa integrado de Google Maps.
-    const servicioCorte = "Corte de pelo";
     const barberia = {
       horarios: [["Viernes a domingo", "10:00–21:00 h"]],
-      precios: [[servicioCorte, "10 €"], ["Corte de pelo + cejas", "10 €"], ["Corte de pelo + barba", "11 €"]],
       direccion: "Carrer Salvador Lluch, 14, Gavà",
       telefono: "607 53 73 37",
       mapa: "https://maps.google.com/maps?hl=es&z=17&output=embed&q=Carrer%20Salvador%20Lluch%2C%2014%2C%20Gav%C3%A0"
@@ -544,7 +538,6 @@
 
     showRows("schedule-list", "schedule-note", barberia.horarios);
     showRows("footer-schedule-list", "footer-schedule-note", barberia.horarios);
-    showRows("prices-list", "prices-note", barberia.precios);
 
     if (barberia.direccion) {
       byId("address").textContent = barberia.direccion;

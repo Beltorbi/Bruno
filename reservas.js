@@ -33,6 +33,58 @@ let requestId = null;
 let activeLoad;
 let submitting = false;
 let view = "day";
+let catalog;
+
+function showPublishedRows(listId, noteId, pairs) {
+  const list = byId(listId);
+  list.replaceChildren();
+  for (const [label, value] of pairs) {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    row.className = "data-row";
+    term.textContent = label;
+    description.textContent = value;
+    row.append(term, description);
+    list.append(row);
+  }
+  list.hidden = pairs.length === 0;
+  byId(noteId).hidden = pairs.length > 0;
+}
+
+function publishedHours(hours) {
+  const names = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const asTime = (minutes) => String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+  const groups = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    const time = hours[day].map(({ start, end }) => asTime(start) + "–" + asTime(end)).join(", ");
+    const last = groups.at(-1);
+    if (last?.time === time) last.end = names[day];
+    else groups.push({ start: names[day], end: names[day], time });
+  }
+  return groups.filter(({ time }) => time).map(({ start, end, time }) =>
+    [start === end ? start : start + " a " + end.toLowerCase(), time + " h"]);
+}
+
+function loadCatalog() {
+  catalog ??= fetch("/api/negocio").then(async (response) => {
+    if (!response.ok) throw new Error();
+    const { services, hours } = await response.json();
+    service.replaceChildren();
+    for (const item of services) {
+      const option = new Option(item.name + " · " + item.price + " · " + item.duration + " min", item.id);
+      option.dataset.name = item.name;
+      option.dataset.price = item.price;
+      service.append(option);
+    }
+    service.disabled = services.length === 0;
+    showPublishedRows("prices-list", "prices-note", services.map(({ name, price }) => [name, price]));
+    const pairs = publishedHours(hours);
+    showPublishedRows("schedule-list", "schedule-note", pairs);
+    showPublishedRows("footer-schedule-list", "footer-schedule-note", pairs);
+  }).catch((error) => { catalog = null; throw error; });
+  return catalog;
+}
 
 function showView(next, moveFocus = true) {
   view = next;
@@ -42,6 +94,7 @@ function showView(next, moveFocus = true) {
   byId("booking-change-day").hidden = next !== "hours";
   byId("booking-change-hour").hidden = next !== "review";
   byId("booking-date-label").hidden = next !== "hours";
+  byId("booking-service-choice").hidden = next !== "hours";
   hours.hidden = next !== "hours";
   form.hidden = next !== "review";
   byId("booking-confirmed").hidden = next !== "confirmed";
@@ -121,16 +174,22 @@ function renderHours(slots, conflict = false) {
     : available ? "" : "No hay horas disponibles para este día. Elige otro día.";
 }
 
-async function loadHours() {
+async function loadHours(moveFocus = true) {
   activeLoad?.abort();
   const load = new AbortController();
   activeLoad = load;
-  showView("hours");
+  showView("hours", moveFocus);
   hours.replaceChildren();
   status.textContent = "Consultando las horas…";
   byId("booking-date-label").textContent = label(selectedDate);
   try {
-    const response = await fetch("/api/reservas?date=" + dateKey(selectedDate), { signal: load.signal });
+    await loadCatalog();
+    if (load.signal.aborted) return;
+    if (!service.value) {
+      status.textContent = "Ahora mismo no hay servicios disponibles para reservar.";
+      return;
+    }
+    const response = await fetch("/api/reservas?date=" + dateKey(selectedDate) + "&service=" + encodeURIComponent(service.value), { signal: load.signal });
     if (!response.ok) throw new Error();
     const { slots } = await response.json();
     if (!load.signal.aborted) renderHours(slots);
@@ -148,6 +207,7 @@ async function loadHours() {
 }
 
 function updateSummary() {
+  byId("booking-service-name").textContent = service.selectedOptions[0].dataset.name;
   byId("booking-price").textContent = service.selectedOptions[0].dataset.price;
   byId("booking-review-when").textContent = label(selectedDate) + " · " + selectedTime;
 }
@@ -238,9 +298,13 @@ window.addEventListener("hashchange", () => {
   if (location.hash === "#reservas" && view === "hours") loadHours();
 });
 name.addEventListener("input", clearNameError);
-service.addEventListener("change", updateSummary);
+service.addEventListener("change", () => {
+  selectedTime = requestId = null;
+  loadHours(false);
+});
 narrowScreen.addEventListener("change", () => {
   heading.textContent = narrowScreen.matches && view === "day" ? "Elige un día" : "Reserva tu cita";
 });
 renderCalendar();
 showView("day", false);
+loadCatalog().catch(() => {});
