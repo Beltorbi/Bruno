@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+  <title>Administración · BS BARBER</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap bar-inner">
+      <a class="brand" href="/"><span aria-hidden="true">BS</span> BS BARBER</a>
+      <button id="logout" type="button" class="button secondary" hidden>Cerrar sesión</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Administración</h1>
+    <p id="status" role="status">Comprobando la sesión…</p>
+    <form class="card login" id="login" hidden>
+      <label for="password">Contraseña de administración</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="2048" required>
+      <button class="button" type="submit">Entrar</button>
+    </form>
+    <section id="agenda" aria-labelledby="week-title" hidden>
+      <div class="week-nav">
+        <button id="previous-week" type="button" class="button secondary" aria-label="Semana anterior">‹</button>
+        <h2 id="week-title"></h2>
+        <button id="next-week" type="button" class="button secondary" aria-label="Semana siguiente">›</button>
+      </div>
+      <div id="week-days" class="week-days"></div>
+    </section>
+  </main>
+  <template id="day-template">
+    <section class="card day">
+      <header class="day-header">
+        <div><h3></h3><span class="day-note"></span></div>
+        <button class="button secondary day-toggle" type="button"></button>
+      </header>
+      <ul class="slots"></ul>
+      <form class="publish">
+        <label>Publicar horas <input type="text" name="times" placeholder="10:00, 10:45, 11:30" maxlength="224" required></label>
+        <button class="button" type="submit">Añadir horas</button>
+      </form>
+    </section>
+  </template>
+  <template id="slot-template">
+    <li class="slot">
+      <strong class="slot-time"></strong>
+      <div class="slot-info"><strong class="slot-service"></strong><p class="slot-customer"></p><span class="slot-state"></span></div>
+      <div class="slot-actions">
+        <button class="button secondary slot-toggle" type="button"></button>
+        <button class="button secondary danger slot-delete" type="button" hidden>Borrar cita</button>
+      </div>
+    </li>
+  </template>
+  <dialog class="card" id="delete-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title">¿Borrar la cita?</h2>
+    <p id="delete-description"></p>
+    <p>La cita aparecerá como cancelada para el cliente.</p>
+    <form method="dialog" class="dialog-actions">
+      <button class="button secondary" value="keep" autofocus>Mantener cita</button>
+      <button class="button danger" value="delete">Borrar cita</button>
+    </form>
+  </dialog>
+</body>
+</html>

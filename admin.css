@@ -1,0 +1,54 @@
+:root {
+  color-scheme: dark;
+  --paper: #18191B;
+  --ink: #F5F5F6;
+  --muted: #BFBFC0;
+  --line: #424345;
+  --accent: #A8D8F4;
+  --base: #07080A;
+  font: 1rem/1.5 "Aptos", "Segoe UI", system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--ink); background: linear-gradient(#07080a70, #07080aaa), url("/Fotos/Foto%20fondo/Fondo%20Blur.webp") center / cover fixed no-repeat, var(--base); min-height: 100vh; }
+h1, h2, h3, p { margin: 0; }
+.wrap { width: min(1050px, calc(100% - 32px)); margin-inline: auto; }
+.bar { background: #08090A; border-bottom: 1px solid var(--line); }
+.bar-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 66px; }
+.brand { display: inline-flex; gap: 9px; align-items: center; color: inherit; text-decoration: none; font-weight: 850; }
+.brand span { display: grid; place-items: center; width: 35px; aspect-ratio: 1; background: var(--accent); color: var(--base); border-radius: 50%; font-size: .75rem; }
+main { padding-block: 24px 48px; }
+h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
+#status { margin-block: 8px 18px; color: var(--accent); }
+#status:empty, .slot-service:empty, .slot-customer:empty { display: none; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 16px; color: var(--ink); }
+.login { display: grid; gap: 10px; max-width: 430px; }
+.button, input { min-height: 44px; border-radius: 8px; border: 1px solid var(--line); padding: 8px 12px; font: inherit; }
+.button { cursor: pointer; background: var(--accent); color: var(--base); font-weight: 750; }
+.button.secondary, input { background: #242526; color: var(--ink); }
+.button.danger { background: #44272c; color: #ffe1e4; }
+.button:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.week-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-block: 10px 14px; text-align: center; }
+.week-nav h2 { font-size: clamp(.95rem, 3vw, 1.4rem); }
+.week-days { display: grid; gap: 12px; }
+.day-header, .publish { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.day-header h3 { font-size: 1.2rem; }
+.day-note, .slot-state, .slot-customer { color: var(--muted); font-size: .9rem; }
+.slots { list-style: none; margin: 10px 0; padding: 0; }
+.slot { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 9px; border-top: 1px solid var(--line); }
+.slot-info { overflow-wrap: anywhere; }
+.slot-time { color: var(--accent); }
+.slot-actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.publish { padding-top: 9px; border-top: 1px solid var(--line); }
+.publish label { display: grid; gap: 4px; flex: 1 1 200px; min-width: 0; }
+.publish button { align-self: end; }
+dialog { width: min(430px, calc(100% - 24px)); }
+dialog p { margin-block: 8px 12px; }
+dialog::backdrop { background: #07080abf; }
+@media (max-width: 620px) {
+  .card { padding: 12px; }
+  .slot { grid-template-columns: 48px minmax(0, 1fr); align-items: start; }
+  .slot-actions { grid-column: 2; }
+  .slot-actions button { padding-inline: 8px; font-size: .85rem; }
+}

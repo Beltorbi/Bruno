@@ -1,5 +1,6 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { hasSession, sameOrigin } from "../lib/admin-session.js";
 
 const services = new Map([
   ["corte", { name: "Corte de pelo", price: "10 €" }],
@@ -40,16 +41,16 @@ function temporarySlots(date) {
 
 async function readDay(date) {
   const result = await get(pathFor(date), { access: "private", useCache: false });
-  if (!result) return { slots: temporarySlots(date), cancellations: [], etag: null };
-  const { slots, cancellations = [] } = await new Response(result.stream).json();
+  if (!result) return { slots: temporarySlots(date), cancellations: [], dayBlocked: false, etag: null };
+  const { slots, cancellations = [], dayBlocked = false } = await new Response(result.stream).json();
   // Blob's read endpoint may prefix the stored version with W/. Writes compare the strong tag.
   const etag = result.blob.etag?.replace(/^W\//, "");
   if (!etag) throw new Error("Missing agenda version");
-  return { slots, cancellations, etag };
+  return { slots, cancellations, dayBlocked, etag };
 }
 
-function writeDay(date, { slots, cancellations, etag }) {
-  return put(pathFor(date), JSON.stringify({ slots, cancellations }), {
+function writeDay(date, { slots, cancellations, dayBlocked, etag }) {
+  return put(pathFor(date), JSON.stringify({ slots, cancellations, dayBlocked }), {
     access: "private", contentType: "application/json",
     allowOverwrite: Boolean(etag), ...(etag ? { ifMatch: etag } : {})
   });
@@ -62,16 +63,10 @@ async function dayChanged(error, date, etag) {
     (etag === null && (await readDay(date)).etag !== null);
 }
 
-function publicSlots(date, slots) {
-  return slots.filter(({ time }) => isFuture(date, time)).map(({ time, status }) => ({ time, status }));
-}
-
-function isAdmin(request) {
-  const token = process.env.BOOKING_ADMIN_TOKEN;
-  if (!token || token.length < 24) return false;
-  const supplied = request.headers.get("authorization") ?? "";
-  const digest = (value) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(supplied), digest("Bearer " + token));
+function publicSlots(date, { slots, dayBlocked }) {
+  return slots.filter(({ time }) => isFuture(date, time)).map(({ time, status }) => ({
+    time, status: dayBlocked && status === "available" ? "blocked" : status
+  }));
 }
 
 async function readBody(request) {
@@ -83,14 +78,15 @@ async function readBody(request) {
 
 export async function GET(request) {
   const query = new URL(request.url).searchParams;
+  if (query.get("admin") === "1") {
+    if (!hasSession(request)) return json({ error: "Inicia sesión." }, 401);
+    return adminWeek(query.get("week"));
+  }
   const date = query.get("date");
-  const admin = query.get("admin") === "1";
   if (!isDate(date)) return json({ error: "Fecha inválida." }, 400);
-  if (admin && !isAdmin(request)) return json({ error: "Acceso restringido." }, 401);
   try {
-    const { slots, etag } = await readDay(date);
-    if (admin) return json({ date, slots, version: etag });
-    return json({ date, slots: publicSlots(date, slots) });
+    const day = await readDay(date);
+    return json({ date, slots: publicSlots(date, day) });
   } catch {
     return json({ error: "La agenda no está disponible en este momento." }, 503);
   }
@@ -116,9 +112,9 @@ export async function POST(request) {
       if (slot?.reservation?.requestId === requestId) {
         return json({ date, time, service: slot.reservation.service });
       }
-      if (slot?.status !== "available" || !isFuture(date, time) ||
+      if (day.dayBlocked || slot?.status !== "available" || !isFuture(date, time) ||
           cancellations.some((item) => item.requestId === requestId)) {
-        return json({ slots: publicSlots(date, slots) }, 409);
+        return json({ slots: publicSlots(date, day) }, 409);
       }
       slot.status = "booked";
       slot.reservation = { id: randomUUID(), requestId, name, phone, service, createdAt: new Date().toISOString() };
@@ -129,13 +125,14 @@ export async function POST(request) {
         if (!(await dayChanged(error, date, etag))) throw error;
       }
     }
-    const { slots } = await readDay(date);
-    const slot = slots.find((item) => item.time === time);
+    const day = await readDay(date);
+    const slot = day.slots.find((item) => item.time === time);
     if (slot?.reservation?.requestId === requestId) {
       return json({ date, time, service: slot.reservation.service });
     }
-    if (slot?.status !== "available" || !isFuture(date, time)) {
-      return json({ slots: publicSlots(date, slots) }, 409);
+    if (day.dayBlocked || slot?.status !== "available" || !isFuture(date, time) ||
+        day.cancellations.some((item) => item.requestId === requestId)) {
+      return json({ slots: publicSlots(date, day) }, 409);
     }
   } catch {
     return json({ error: "No pudimos comprobar la reserva. Vuelve a intentarlo." }, 503);
@@ -145,6 +142,14 @@ export async function POST(request) {
 
 function appointmentDetails(date, { time, service }, status) {
   return { date, time, service, status };
+}
+
+function removeReservation(day, slot) {
+  const status = Object.hasOwn(slot, "afterCancellation") ? slot.afterCancellation : "available";
+  if (status) day.slots[day.slots.indexOf(slot)] = { time: slot.time, status };
+  else day.slots = day.slots.filter((item) => item !== slot);
+  const { requestId, service } = slot.reservation;
+  day.cancellations.push({ time: slot.time, service, requestId, cancelledAt: new Date().toISOString() });
 }
 
 async function manageReservation({ action, date, requestId }) {
@@ -164,10 +169,7 @@ async function manageReservation({ action, date, requestId }) {
       if (action === "lookup") return json(appointmentDetails(date, details, future ? "confirmed" : "past"));
       if (!future) return json({ error: "Ya ha pasado la hora de esta cita." }, 409);
 
-      const status = Object.hasOwn(slot, "afterCancellation") ? slot.afterCancellation : "available";
-      if (status) day.slots[day.slots.indexOf(slot)] = { time, status };
-      else day.slots = day.slots.filter((item) => item !== slot);
-      day.cancellations.push({ ...details, requestId, cancelledAt: new Date().toISOString() });
+      removeReservation(day, slot);
       try {
         await writeDay(date, day);
         return json(appointmentDetails(date, details, "cancelled"));
@@ -181,35 +183,85 @@ async function manageReservation({ action, date, requestId }) {
   return json({ error: "La agenda se está actualizando. Vuelve a intentarlo." }, 503);
 }
 
-// The future admin panel sends the version returned by the authenticated GET.
+function adminDay(date, { slots, dayBlocked, etag }) {
+  return { date, dayBlocked, version: etag, slots: slots.map(({ time, status, reservation, afterCancellation }) => ({
+    time, status,
+    ...(reservation ? { appointment: {
+      id: reservation.id, name: reservation.name, phone: reservation.phone, service: reservation.service.name
+    }, blockedWhenFreed: afterCancellation === "blocked" } : {})
+  })) };
+}
+
+async function adminWeek(week) {
+  if (!isDate(week)) return json({ error: "Semana inválida." }, 400);
+  const start = new Date(week + "T00:00:00Z");
+  if (start.getUTCDay() !== 1) return json({ error: "La semana debe empezar en lunes." }, 400);
+  const dates = Array.from({ length: 7 }, (_, offset) =>
+    new Date(start.getTime() + offset * 86400000).toISOString().slice(0, 10));
+  try {
+    return json({ days: await Promise.all(dates.map(async (date) => adminDay(date, await readDay(date)))) });
+  } catch {
+    return json({ error: "No se pudo consultar la agenda." }, 503);
+  }
+}
+
+const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
+function changeDay(day, change) {
+  const { action, time, blocked, appointmentId, times } = change;
+  if (action === "block-day" && typeof blocked === "boolean") {
+    day.dayBlocked = blocked;
+    return null;
+  }
+  if (action === "publish" && Array.isArray(times) && times.length > 0 && times.length <= 32 &&
+      times.every((value) => typeof value === "string" && hourPattern.test(value))) {
+    const merged = [...new Set([...day.slots.map((slot) => slot.time), ...times])].sort();
+    if (merged.some((value, i) => i > 0 && minutesOf(value) - minutesOf(merged[i - 1]) < 45) ||
+        minutesOf(merged.at(-1)) + 45 > 1440) {
+      return "Deja al menos 45 minutos entre citas y antes de medianoche.";
+    }
+    const byTime = new Map(day.slots.map((slot) => [slot.time, slot]));
+    day.slots = merged.map((value) => byTime.get(value) ?? { time: value, status: "available" });
+    return null;
+  }
+  if (typeof time !== "string" || !hourPattern.test(time)) return "Hora inválida.";
+  const slot = day.slots.find((item) => item.time === time);
+  if (!slot) return "Este hueco ya no existe.";
+  if (action === "block-time" && typeof blocked === "boolean") {
+    const status = blocked ? "blocked" : "available";
+    if (slot.status === "booked") slot.afterCancellation = status;
+    else slot.status = status;
+    return null;
+  }
+  if (action === "delete-booking" && typeof appointmentId === "string" && appointmentId === slot.reservation?.id) {
+    removeReservation(day, slot);
+    return null;
+  }
+  return "La cita cambió o la acción no es válida.";
+}
+
 export async function PUT(request) {
-  if (!isAdmin(request)) return json({ error: "Acceso restringido." }, 401);
-  const { date, slots, version } = (await readBody(request)) ?? {};
-  if (!isDate(date) || !Array.isArray(slots) || slots.length > 96 ||
-      slots.some((slot) => !hourPattern.test(slot?.time ?? "") || !["available", "blocked"].includes(slot.status)) ||
-      new Set(slots.map(({ time }) => time)).size !== slots.length) {
-    return json({ error: "Revisa la fecha y las horas." }, 400);
+  if (!hasSession(request)) return json({ error: "Inicia sesión." }, 401);
+  if (!sameOrigin(request)) return json({ error: "Origen no permitido." }, 403);
+  const change = await readBody(request);
+  const { date, version } = change ?? {};
+  if (!isDate(date) || (version !== null && typeof version !== "string")) {
+    return json({ error: "Fecha o versión inválida." }, 400);
   }
   try {
-    const current = await readDay(date);
-    if (version !== current.etag) return json({ error: "La agenda cambió. Vuelve a consultarla." }, 409);
-    const updated = new Map(slots.map(({ time, status }) => [time, { time, status }]));
-    for (const slot of current.slots) {
-      if (slot.status === "booked") {
-        updated.set(slot.time, { ...slot, afterCancellation: updated.get(slot.time)?.status ?? null });
-      }
-    }
-    const sorted = [...updated.values()].sort((a, b) => a.time.localeCompare(b.time));
-    let result;
+    const day = await readDay(date);
+    if (version !== day.etag) return json({ error: "La agenda cambió. Se actualizará la vista." }, 409);
+    const error = changeDay(day, change);
+    if (error) return json({ error }, 400);
     try {
-      result = await writeDay(date, { ...current, slots: sorted });
-    } catch (error) {
-      if (await dayChanged(error, date, version)) {
-        return json({ error: "La agenda cambió. Vuelve a consultarla." }, 409);
+      const result = await writeDay(date, day);
+      return json(adminDay(date, { ...day, etag: result.etag?.replace(/^W\//, "") }));
+    } catch (writeError) {
+      if (await dayChanged(writeError, date, version)) {
+        return json({ error: "La agenda cambió. Se actualizará la vista." }, 409);
       }
-      throw error;
+      throw writeError;
     }
-    return json({ date, slots: sorted, version: result.etag });
   } catch {
     return json({ error: "No se pudo actualizar la agenda." }, 503);
   }
