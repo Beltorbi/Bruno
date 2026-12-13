@@ -200,6 +200,7 @@
     .show-appointments > .hero, .show-appointments > main:not(#mis-citas),
     .show-appointments > .location, .show-appointments > .footer-nav { display: none; }
     .appointments-page { padding-block: clamp(24px, 5vw, 58px); }
+    .appointments-back { margin-bottom: 16px; }
     .appointments-page h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1.05; }
     .appointments-page > .button { margin-top: 20px; }
     .appointments-page > .muted { margin-top: 12px; }
@@ -349,7 +350,10 @@
   </main>
 
   <main class="wrap appointments-page" id="mis-citas" hidden>
-    <h1 id="appointments-title" tabindex="-1">Mis citas</h1>
+    <header>
+      <a class="button button-outline appointments-back" href="#inicio"><span aria-hidden="true">‹</span> Volver al inicio</a>
+      <h1 id="appointments-title" tabindex="-1">Mis citas</h1>
+    </header>
     <p id="appointments-status" role="status"></p>
     <p class="muted" id="appointments-empty" hidden>Aquí verás las citas que reserves desde este navegador. Si reservaste desde otro dispositivo, abre el enlace privado de tu cita.</p>
     <div id="appointment-list"></div>
