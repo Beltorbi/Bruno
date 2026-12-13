@@ -158,7 +158,7 @@ function breakdown(container, rows, label) {
   container.replaceChildren(list);
 }
 
-export function renderDashboard(report, today) {
+export function renderDashboard(report, today, editPayment) {
   const day = summarize(report.appointments, rangeFor(today, "day"));
   const weekRange = rangeFor(today, "week");
   const week = summarize(report.appointments, weekRange);
@@ -168,6 +168,12 @@ export function renderDashboard(report, today) {
     ["Cobrado hoy", money(day.collected)], ["Citas de hoy", day.appointments.length],
     ["Pendientes hoy", pending(day.appointments)], ["Cobrado este mes", money(month.collected)]
   ]);
+  const unpaid = report.unpaid ?? [];
+  byId("dashboard-unpaid-total").textContent = unpaid.length ? money(sum(unpaid)) + " pendientes" : "";
+  dataTable(byId("dashboard-unpaid"), ["Cliente", "Fecha y hora", "Servicio", "Importe", "Acción"],
+    unpaid.map((row) => [row.name || "—", short.format(date(row.date)) + " · " + row.time,
+      row.service.name, money(row.payment.cents), button("Registrar cobro", () => editPayment(row))]),
+    "No hay cobros pendientes.");
   dataTable(byId("dashboard-upcoming"), ["Fecha y hora", "Cliente", "Servicio", "Estado"], report.upcoming.map((row) =>
     [short.format(date(row.date)) + " · " + row.time + "–" + row.end, row.name, row.service, "Confirmada"]),
   "No hay próximas citas confirmadas.");

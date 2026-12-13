@@ -58,7 +58,7 @@ function showLogin(message = "") {
   currentDay = config = null;
   if (editor.open) editor.close();
   for (const [, id] of views.values()) byId(id).hidden = true;
-  for (const id of ["month-days", "selected-day", "dashboard-upcoming", "income-movements", "regular-days", "service-list", "editor-fields"]) {
+  for (const id of ["month-days", "selected-day", "dashboard-upcoming", "dashboard-unpaid", "dashboard-unpaid-total", "income-movements", "regular-days", "service-list", "editor-fields"]) {
     byId(id).replaceChildren();
   }
   byId("editor-context").textContent = "";
@@ -98,7 +98,7 @@ async function loadDashboard(id) {
   const report = await fetchReport([week.start, monthRange.start].sort()[0],
     [week.end, monthRange.end].sort().at(-1), true);
   if (id !== revision) return;
-  renderDashboard(report, today);
+  renderDashboard(report, today, (row) => openPayment(row, null));
 }
 
 async function loadIncome(id) {
@@ -391,6 +391,7 @@ function openPayment(row, day) {
       await mutateDay(latest, { action: completed ? "edit-payment" : "complete-booking", appointmentId: row.id,
         cents: Math.round(Number(values.amount) * 100), method: values.method, pending: values.pending === "on" });
       if (view === "ingresos") await loadIncome(revision);
+      if (view === "resumen") await loadDashboard(revision);
     }
   });
 }

@@ -23,6 +23,7 @@ async function report(from, through, dashboard) {
   const today = madridDate.format(new Date());
   const appointments = [];
   const upcoming = [];
+  const unpaid = [];
   for (let offset = 0; offset < paths.length; offset += 12) {
     await Promise.all(paths.slice(offset, offset + 12).map(async ({ pathname, date }) => {
       const blob = await get(pathname, { access: "private", useCache: false });
@@ -38,12 +39,17 @@ async function report(from, through, dashboard) {
         if (dashboard && date >= today && row.status === "confirmed") {
           upcoming.push({ date, time: row.time, end: row.end, name: row.name, service: row.service.name });
         }
+        if (dashboard && row.status === "completed" && row.payment && !paidOn) {
+          const { phone, ...balance } = row;
+          unpaid.push(balance);
+        }
       }
     }));
   }
   appointments.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   upcoming.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  return { appointments, upcoming: upcoming.slice(0, 8), today };
+  unpaid.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  return { appointments, upcoming: upcoming.slice(0, 8), unpaid, today };
 }
 
 export async function GET(request) {
