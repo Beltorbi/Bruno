@@ -43,7 +43,7 @@ h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
 .month-count { font-size: .7rem; font-weight: 650; }
 #month-hint { color: var(--muted); font-size: .85rem; margin-top: 10px; }
 #selected-day:not(:empty) { margin-top: 14px; }
-.day-header, .publish { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.day-header, .range-form { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .day-header h3 { font-size: 1.2rem; }
 .day-note, .slot-state, .slot-customer { color: var(--muted); font-size: .9rem; }
 .slots { list-style: none; margin: 10px 0; padding: 0; }
@@ -51,9 +51,19 @@ h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
 .slot-info { overflow-wrap: anywhere; }
 .slot-time { color: var(--accent); }
 .slot-actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.publish { padding-top: 9px; border-top: 1px solid var(--line); }
-.publish label { display: grid; gap: 4px; flex: 1 1 200px; min-width: 0; }
-.publish button { align-self: end; }
+.range-form { padding-top: 10px; margin-top: 12px; border-top: 1px solid var(--line); }
+.range-form label { display: grid; gap: 4px; flex: 1 1 105px; min-width: 0; }
+.range-form input { width: 100%; min-width: 0; }
+.range-form button { align-self: end; }
+.day h4 { margin: 16px 0 6px; }
+.opening-hours, .empty-bookings, .empty-blocks { color: var(--muted); font-size: .9rem; }
+.opening-hours:not(:empty) { margin-top: 8px; }
+.slots:empty, .start-times:empty, .blocked-ranges:empty { display: none; }
+.start-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(61px, 1fr)); gap: 5px; }
+.start-time { padding: 5px 3px; border: 1px solid var(--line); border-radius: 6px; text-align: center; color: var(--accent); background: #242526; }
+.start-time[data-available="false"] { color: var(--muted); background: linear-gradient(to bottom right, transparent calc(50% - .5px), #8a8b8d 50%, transparent calc(50% + .5px)), #242526; }
+.blocked-ranges { margin: 4px 0; padding: 0; list-style: none; }
+.blocked-ranges li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-block: 4px; }
 dialog { width: min(430px, calc(100% - 24px)); }
 dialog p { margin-block: 8px 12px; }
 dialog::backdrop { background: #07080abf; }

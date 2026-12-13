@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 import { hasSession, sameOrigin } from "../lib/admin-session.js";
+import { bookingDuration, dayStarts, mergeOpenings, minutesOf, normalizeSchedule, startStatus, timeOf } from "../lib/availability.js";
 
 const services = new Map([
   ["corte", { name: "Corte de pelo", price: "10 €" }],
@@ -12,7 +13,6 @@ const localClock = new Intl.DateTimeFormat("sv-SE", {
 });
 const hourPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const regularSchedule = { from: "2026-12-11", weekdays: [5, 6, 0], opens: 600, closes: 1260, duration: 45 };
 const pathFor = (date) => `agenda/${date}.json`;
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -27,31 +27,18 @@ function isFuture(date, time) {
   return `${date} ${time}` > localClock.format(new Date());
 }
 
-function standardSlots(date) {
-  const { from, weekdays, opens, closes, duration } = regularSchedule;
-  const weekday = new Date(date + "T00:00:00Z").getUTCDay();
-  if (date < from || !weekdays.includes(weekday)) return [];
-  const slots = [];
-  for (let start = opens; start + duration <= closes; start += duration) {
-    const hour = String(Math.floor(start / 60)).padStart(2, "0");
-    const minute = String(start % 60).padStart(2, "0");
-    slots.push({ time: `${hour}:${minute}`, status: "available" });
-  }
-  return slots;
-}
-
 async function readDay(date) {
   const result = await get(pathFor(date), { access: "private", useCache: false });
-  if (!result) return { slots: standardSlots(date), cancellations: [], dayBlocked: false, etag: null };
-  const { slots, cancellations = [], dayBlocked = false } = await new Response(result.stream).json();
+  if (!result) return { ...normalizeSchedule(date), etag: null };
+  const stored = await new Response(result.stream).json();
   // Blob's read endpoint may prefix the stored version with W/. Writes compare the strong tag.
   const etag = result.blob.etag?.replace(/^W\//, "");
   if (!etag) throw new Error("Missing agenda version");
-  return { slots, cancellations, dayBlocked, etag };
+  return { ...normalizeSchedule(date, stored), etag };
 }
 
-function writeDay(date, { slots, cancellations, dayBlocked, etag }) {
-  return put(pathFor(date), JSON.stringify({ slots, cancellations, dayBlocked }), {
+function writeDay(date, { etag, ...day }) {
+  return put(pathFor(date), JSON.stringify(day), {
     access: "private", contentType: "application/json",
     allowOverwrite: Boolean(etag), ...(etag ? { ifMatch: etag } : {})
   });
@@ -64,10 +51,8 @@ async function dayChanged(error, date, etag) {
     (etag === null && (await readDay(date)).etag !== null);
 }
 
-function publicSlots(date, { slots, dayBlocked }) {
-  return slots.filter(({ time }) => isFuture(date, time)).map(({ time, status }) => ({
-    time, status: dayBlocked && status === "available" ? "blocked" : status
-  }));
+function publicSlots(date, day) {
+  return dayStarts(day).filter(({ time }) => isFuture(date, time));
 }
 
 async function readBody(request) {
@@ -106,24 +91,24 @@ export async function POST(request) {
   const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
   const service = services.get(serviceId);
   if (!name) return json({ error: "Introduce tu nombre para confirmar la reserva." }, 400);
-  if (!isDate(date) || !hourPattern.test(time ?? "") || !uuidPattern.test(requestId ?? "") ||
+  if (!isDate(date) || typeof time !== "string" || !hourPattern.test(time) ||
+      typeof requestId !== "string" || !uuidPattern.test(requestId) ||
       !service || name.length > 100 || phone.length > 40) {
     return json({ error: "Revisa los datos de la reserva." }, 400);
   }
   try {
     for (let attempt = 0; attempt < 4; attempt++) {
       const day = await readDay(date);
-      const { slots, etag, cancellations } = day;
-      const slot = slots.find((item) => item.time === time);
+      const { bookings, etag, cancellations } = day;
+      const slot = bookings.find((item) => item.time === time);
       if (slot?.reservation?.requestId === requestId) {
         return json({ date, time, service: slot.reservation.service });
       }
-      if (day.dayBlocked || slot?.status !== "available" || !isFuture(date, time) ||
+      if (startStatus(day, time) !== "available" || !isFuture(date, time) ||
           cancellations.some((item) => item.requestId === requestId)) {
         return json({ slots: publicSlots(date, day) }, 409);
       }
-      slot.status = "booked";
-      slot.reservation = { id: randomUUID(), requestId, name, phone, service, createdAt: new Date().toISOString() };
+      bookings.push({ time, reservation: { id: randomUUID(), requestId, name, phone, service, createdAt: new Date().toISOString() } });
       try {
         await writeDay(date, day);
         return json({ date, time, service }, 201);
@@ -132,11 +117,11 @@ export async function POST(request) {
       }
     }
     const day = await readDay(date);
-    const slot = day.slots.find((item) => item.time === time);
+    const slot = day.bookings.find((item) => item.time === time);
     if (slot?.reservation?.requestId === requestId) {
       return json({ date, time, service: slot.reservation.service });
     }
-    if (day.dayBlocked || slot?.status !== "available" || !isFuture(date, time) ||
+    if (startStatus(day, time) !== "available" || !isFuture(date, time) ||
         day.cancellations.some((item) => item.requestId === requestId)) {
       return json({ slots: publicSlots(date, day) }, 409);
     }
@@ -151,9 +136,7 @@ function appointmentDetails(date, { time, service }, status) {
 }
 
 function removeReservation(day, slot) {
-  const status = Object.hasOwn(slot, "afterCancellation") ? slot.afterCancellation : "available";
-  if (status) day.slots[day.slots.indexOf(slot)] = { time: slot.time, status };
-  else day.slots = day.slots.filter((item) => item !== slot);
+  day.bookings = day.bookings.filter((item) => item !== slot);
   const { requestId, service } = slot.reservation;
   day.cancellations.push({ time: slot.time, service, requestId, cancelledAt: new Date().toISOString() });
 }
@@ -167,7 +150,7 @@ async function manageReservation({ action, date, requestId }) {
       const day = await readDay(date);
       const cancelled = day.cancellations.find((item) => item.requestId === requestId);
       if (cancelled) return json(appointmentDetails(date, cancelled, "cancelled"));
-      const slot = day.slots.find((item) => item.reservation?.requestId === requestId);
+      const slot = day.bookings.find((item) => item.reservation?.requestId === requestId);
       if (!slot) return json({ error: "No encontramos esta cita." }, 404);
       const { time, reservation } = slot;
       const future = isFuture(date, time);
@@ -189,20 +172,26 @@ async function manageReservation({ action, date, requestId }) {
   return json({ error: "La agenda se está actualizando. Vuelve a intentarlo." }, 503);
 }
 
-function adminDay(date, { slots, dayBlocked, etag }) {
-  return { date, dayBlocked, version: etag, slots: slots.map(({ time, status, reservation, afterCancellation }) => ({
-    time, status,
-    ...(reservation ? { appointment: {
-      id: reservation.id, name: reservation.name, phone: reservation.phone, service: reservation.service.name
-    }, blockedWhenFreed: afterCancellation === "blocked" } : {})
-  })) };
+function adminDay(date, day) {
+  const ranges = (items) => items.map(({ start, end, ...rest }) => ({ ...rest, start: timeOf(start), end: timeOf(end) }));
+  const byTime = new Map(day.bookings.map(({ time, reservation }) => [time, reservation]));
+  return {
+    date, dayBlocked: day.dayBlocked, version: day.etag,
+    openings: ranges(day.openings), blocks: ranges(day.blocks),
+    slots: dayStarts(day).map(({ time, status }) => {
+      const reservation = byTime.get(time);
+      return { time, status, ...(reservation ? { appointment: {
+        id: reservation.id, name: reservation.name, phone: reservation.phone, service: reservation.service.name
+      } } : {}) };
+    })
+  };
 }
 
-function daySummary(date, { slots, dayBlocked = false }) {
+function daySummary(date, day) {
   return {
-    date, dayBlocked,
-    bookings: slots.filter((slot) => slot.status === "booked").length,
-    available: dayBlocked ? 0 : slots.filter((slot) => slot.status === "available").length
+    date, dayBlocked: day.dayBlocked,
+    bookings: day.bookings.length,
+    available: dayStarts(day).filter((slot) => slot.status === "available").length
   };
 }
 
@@ -222,7 +211,7 @@ async function adminMonth(month) {
       cursor = page.hasMore ? page.cursor : undefined;
     } while (cursor);
     return json({ days: await Promise.all(dates.map(async (date) => daySummary(date,
-      saved.has(pathFor(date)) ? await readDay(date) : { slots: standardSlots(date) }
+      saved.has(pathFor(date)) ? await readDay(date) : normalizeSchedule(date)
     ))) });
   } catch {
     return json({ error: "No se pudo consultar el calendario." }, 503);
@@ -242,35 +231,45 @@ async function adminWeek(week) {
   }
 }
 
-const minutesOf = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-
 function changeDay(day, change) {
-  const { action, time, blocked, appointmentId, times } = change;
+  const { action, time, blocked, appointmentId, blockId, times } = change;
   if (action === "block-day" && typeof blocked === "boolean") {
     day.dayBlocked = blocked;
     return null;
   }
-  if (action === "publish" && Array.isArray(times) && times.length > 0 && times.length <= 32 &&
-      times.every((value) => typeof value === "string" && hourPattern.test(value))) {
-    const merged = [...new Set([...day.slots.map((slot) => slot.time), ...times])].sort();
-    if (merged.some((value, i) => i > 0 && minutesOf(value) - minutesOf(merged[i - 1]) < 45) ||
-        minutesOf(merged.at(-1)) + 45 > 1440) {
-      return "Deja al menos 45 minutos entre citas y antes de medianoche.";
+  if (action === "open-range" || action === "block-range") {
+    if (![change.start, change.end].every((value) => typeof value === "string" && hourPattern.test(value))) {
+      return "Introduce una hora de inicio y otra de fin.";
     }
-    const byTime = new Map(day.slots.map((slot) => [slot.time, slot]));
-    day.slots = merged.map((value) => byTime.get(value) ?? { time: value, status: "available" });
+    const start = minutesOf(change.start);
+    const end = minutesOf(change.end);
+    if (end <= start) return "La hora de fin debe ser posterior a la de inicio.";
+    if (action === "block-range") {
+      if (!day.blocks.some((range) => range.start === start && range.end === end)) {
+        day.blocks.push({ id: randomUUID(), start, end });
+      }
+    } else {
+      if (Math.ceil(start / 15) * 15 + bookingDuration > end) {
+        return "El tramo debe dejar al menos un inicio de 45 minutos en un cuarto de hora.";
+      }
+      day.openings = mergeOpenings([...day.openings, { start, end }]);
+    }
+    return null;
+  }
+  if (action === "unblock-range" && typeof blockId === "string") {
+    day.blocks = day.blocks.filter((item) => item.id !== blockId);
+    return null;
+  }
+  if (action === "publish" && Array.isArray(times) && times.length > 0 && times.length <= 96 &&
+      times.every((value) => typeof value === "string" && hourPattern.test(value))) {
+    const starts = times.map(minutesOf);
+    if (starts.some((start) => start % 15 !== 0 || start + bookingDuration > 1440)) return "Revisa las horas de inicio.";
+    day.openings = mergeOpenings([...day.openings, ...starts.map((start) => ({ start, end: start + bookingDuration }))]);
     return null;
   }
   if (typeof time !== "string" || !hourPattern.test(time)) return "Hora inválida.";
-  const slot = day.slots.find((item) => item.time === time);
-  if (!slot) return "Este hueco ya no existe.";
-  if (action === "block-time" && typeof blocked === "boolean") {
-    const status = blocked ? "blocked" : "available";
-    if (slot.status === "booked") slot.afterCancellation = status;
-    else slot.status = status;
-    return null;
-  }
-  if (action === "delete-booking" && typeof appointmentId === "string" && appointmentId === slot.reservation?.id) {
+  const slot = day.bookings.find((item) => item.time === time);
+  if (action === "delete-booking" && typeof appointmentId === "string" && appointmentId === slot?.reservation?.id) {
     removeReservation(day, slot);
     return null;
   }

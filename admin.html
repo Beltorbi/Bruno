@@ -46,10 +46,24 @@
         <div><h3></h3><span class="day-note"></span></div>
         <button class="button secondary day-toggle" type="button"></button>
       </header>
+      <p class="opening-hours"></p>
+      <h4>Reservas</h4>
       <ul class="slots"></ul>
-      <form class="publish">
-        <label>Publicar horas <input type="text" name="times" placeholder="10:00, 10:45, 11:30" maxlength="224" required></label>
-        <button class="button" type="submit">Añadir horas</button>
+      <p class="empty-bookings">No hay reservas para este día.</p>
+      <h4>Horas de inicio</h4>
+      <div class="start-times" aria-label="Horas de inicio de citas"></div>
+      <h4>Tramos bloqueados</h4>
+      <ul class="blocked-ranges"></ul>
+      <p class="empty-blocks">No hay tramos bloqueados.</p>
+      <form class="range-form" data-action="block-range">
+        <label>Inicio del bloqueo <input type="time" name="start" required></label>
+        <label>Fin del bloqueo <input type="time" name="end" required></label>
+        <button class="button secondary" type="submit">Bloquear tramo</button>
+      </form>
+      <form class="range-form" data-action="open-range">
+        <label>Apertura <input type="time" name="start" required></label>
+        <label>Cierre <input type="time" name="end" required></label>
+        <button class="button" type="submit">Publicar horario</button>
       </form>
     </section>
   </template>
@@ -58,7 +72,6 @@
       <strong class="slot-time"></strong>
       <div class="slot-info"><strong class="slot-service"></strong><p class="slot-customer"></p><span class="slot-state"></span></div>
       <div class="slot-actions">
-        <button class="button secondary slot-toggle" type="button"></button>
         <button class="button secondary danger slot-delete" type="button" hidden>Borrar cita</button>
       </div>
     </li>

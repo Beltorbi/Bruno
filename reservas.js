@@ -102,7 +102,8 @@ function renderHours(slots, conflict = false) {
     button.disabled = availability !== "available";
     button.setAttribute("aria-pressed", String(time === selectedTime));
     if (button.disabled) {
-      button.setAttribute("aria-label", time + (availability === "booked" ? ", reservada" : ", bloqueada"));
+      const state = { booked: "reservada", overlap: "se solapa con una reserva", blocked: "bloqueada" };
+      button.setAttribute("aria-label", time + ", " + (state[availability] ?? "no disponible"));
     } else {
       button.addEventListener("click", () => {
         if (time !== selectedTime || !requestId) requestId = crypto.randomUUID();

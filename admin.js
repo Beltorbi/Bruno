@@ -47,13 +47,9 @@ function showLogin(message = "") {
 
 function renderSlot(day, slot) {
   const card = byId("slot-template").content.firstElementChild.cloneNode(true);
-  const { appointment, time, status } = slot;
-  const blocked = status === "blocked" || slot.blockedWhenFreed;
-  const toggle = card.querySelector(".slot-toggle");
+  const { appointment, time } = slot;
   card.querySelector(".slot-time").textContent = time;
-  card.querySelector(".slot-state").textContent = appointment
-    ? (blocked ? "Reservada · bloqueada al liberar" : "Reservada")
-    : (blocked || day.dayBlocked ? "Bloqueada" : "Disponible");
+  card.querySelector(".slot-state").textContent = "Reservada";
   if (appointment) {
     card.querySelector(".slot-service").textContent = appointment.service;
     card.querySelector(".slot-customer").textContent = [appointment.name, appointment.phone].filter(Boolean).join(" · ");
@@ -67,8 +63,6 @@ function renderSlot(day, slot) {
       dialog.showModal();
     });
   }
-  toggle.textContent = blocked ? "Desbloquear hora" : "Bloquear hora";
-  toggle.addEventListener("click", () => updateDay(day, { action: "block-time", time, blocked: !blocked }, toggle));
   return card;
 }
 
@@ -84,13 +78,43 @@ function renderDay(day) {
   const toggle = card.querySelector(".day-toggle");
   toggle.textContent = day.dayBlocked ? "Desbloquear día" : "Bloquear día";
   toggle.addEventListener("click", () => updateDay(day, { action: "block-day", blocked: !day.dayBlocked }, toggle));
-  card.querySelector(".slots").append(...day.slots.map((slot) => renderSlot(day, slot)));
-  const form = card.querySelector(".publish");
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const times = form.elements.times.value.trim().split(/[\s,;]+/).filter(Boolean);
-    updateDay(day, { action: "publish", times }, form.querySelector("button"));
-  });
+  const bookings = day.slots.filter(({ appointment }) => appointment);
+  card.querySelector(".slots").append(...bookings.map((slot) => renderSlot(day, slot)));
+  card.querySelector(".empty-bookings").hidden = bookings.length > 0;
+  const openingHours = (day.openings ?? []).map(({ start, end }) => start + "–" + end);
+  card.querySelector(".opening-hours").textContent = openingHours.length ? "Horario publicado: " + openingHours.join(", ") : "";
+  const labels = { booked: "reservada", blocked: "bloqueada", overlap: "se solapa con una reserva", available: "disponible" };
+  for (const { time, status } of day.slots) {
+    const cell = document.createElement("span");
+    cell.className = "start-time";
+    cell.dataset.available = String(status === "available");
+    cell.textContent = time;
+    cell.title = labels[status];
+    cell.setAttribute("aria-label", time + ", " + labels[status]);
+    card.querySelector(".start-times").append(cell);
+  }
+  const blocks = day.blocks ?? [];
+  card.querySelector(".empty-blocks").hidden = blocks.length > 0;
+  for (const { id, start, end } of blocks) {
+    const row = document.createElement("li");
+    const range = document.createElement("span");
+    range.textContent = start + "–" + end;
+    const unblock = document.createElement("button");
+    unblock.type = "button";
+    unblock.className = "button secondary";
+    unblock.textContent = "Desbloquear tramo";
+    unblock.setAttribute("aria-label", "Desbloquear tramo de " + start + " a " + end);
+    unblock.addEventListener("click", () => updateDay(day, { action: "unblock-range", blockId: id }, unblock));
+    row.append(range, unblock);
+    card.querySelector(".blocked-ranges").append(row);
+  }
+  for (const form of card.querySelectorAll(".range-form")) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const { start, end } = form.elements;
+      updateDay(day, { action: form.dataset.action, start: start.value, end: end.value }, form.querySelector("button"));
+    });
+  }
   return card;
 }
 
