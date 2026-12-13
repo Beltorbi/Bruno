@@ -19,6 +19,7 @@ const status = byId("booking-status");
 const name = byId("booking-name");
 const phone = byId("booking-phone");
 const service = byId("booking-service");
+const conflictNotice = byId("booking-conflict");
 const nameError = byId("booking-name-error");
 const form = byId("booking-form");
 const hours = byId("booking-hours");
@@ -72,12 +73,13 @@ function loadCatalog() {
     const { services, hours } = await response.json();
     service.replaceChildren();
     for (const item of services) {
-      const option = new Option(item.name + " · " + item.price + " · " + item.duration + " min", item.id);
-      option.dataset.name = item.name;
+      const option = new Option(item.name, item.id);
       option.dataset.price = item.price;
+      option.dataset.duration = item.duration + " min";
       service.append(option);
     }
     service.disabled = services.length === 0;
+    renderServiceMeta();
     showPublishedRows("prices-list", "prices-note", services.map(({ name, price }) => [name, price]));
     const pairs = publishedHours(hours);
     showPublishedRows("schedule-list", "schedule-note", pairs);
@@ -95,6 +97,8 @@ function showView(next, moveFocus = true) {
   byId("booking-change-hour").hidden = next !== "review";
   byId("booking-date-label").hidden = next !== "hours";
   byId("booking-service-choice").hidden = next !== "hours";
+  conflictNotice.hidden = true;
+  renderServiceMeta();
   hours.hidden = next !== "hours";
   form.hidden = next !== "review";
   byId("booking-confirmed").hidden = next !== "confirmed";
@@ -145,7 +149,7 @@ function selectDay(date) {
   loadHours();
 }
 
-function renderHours(slots, conflict = false) {
+function renderHours(slots) {
   hours.replaceChildren();
   for (const { time, status: availability } of slots) {
     const button = document.createElement("button");
@@ -169,9 +173,7 @@ function renderHours(slots, conflict = false) {
     hours.append(button);
   }
   const available = slots.some((slot) => slot.status === "available");
-  status.textContent = conflict
-    ? "Ese hueco ya no está disponible. " + (available ? "Elige otra hora." : "Elige otro día.")
-    : available ? "" : "No hay horas disponibles para este día. Elige otro día.";
+  status.textContent = available ? "" : "No hay horas disponibles para este día. Elige otro día.";
 }
 
 async function loadHours(moveFocus = true) {
@@ -206,9 +208,18 @@ async function loadHours(moveFocus = true) {
   }
 }
 
+function renderServiceMeta() {
+  const option = service.selectedOptions[0];
+  byId("booking-service-meta").hidden = view !== "hours" || !option;
+  byId("booking-service-duration").textContent = option?.dataset.duration ?? "";
+  byId("booking-service-price").textContent = option?.dataset.price ?? "";
+}
+
 function updateSummary() {
-  byId("booking-service-name").textContent = service.selectedOptions[0].dataset.name;
-  byId("booking-price").textContent = service.selectedOptions[0].dataset.price;
+  const option = service.selectedOptions[0];
+  byId("booking-service-name").textContent = option.textContent;
+  byId("booking-review-duration").textContent = option.dataset.duration;
+  byId("booking-price").textContent = option.dataset.price;
   byId("booking-review-when").textContent = label(selectedDate) + " · " + selectedTime;
 }
 
@@ -241,11 +252,14 @@ form.addEventListener("submit", async (event) => {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
     });
     const result = await response.json();
-    if (response.status === 409) {
+    if (response.status === 409 && Array.isArray(result.slots)) {
       selectedTime = null;
       requestId = null;
-      showView("hours");
-      renderHours(result.slots, true);
+      showView("hours", false);
+      renderHours(result.slots);
+      conflictNotice.hidden = false;
+      byId("booking-conflict-title").focus();
+      conflictNotice.scrollIntoView({ block: "nearest" });
     } else if (response.ok && result.service && result.date === payload.date && result.time === payload.time) {
       byId("booking-confirmed-service").textContent = result.service.name;
       byId("booking-confirmed-price").textContent = result.service.price;
@@ -280,6 +294,7 @@ byId("booking-change-day").addEventListener("click", () => {
   showView("day");
 });
 byId("booking-change-hour").addEventListener("click", loadHours);
+byId("booking-refresh-hours").addEventListener("click", () => loadHours());
 byId("booking-home").addEventListener("click", () => {
   form.reset();
   selectedDate = selectedTime = requestId = null;
