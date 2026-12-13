@@ -29,9 +29,20 @@ h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
 .button.danger { background: #44272c; color: #ffe1e4; }
 .button:disabled { opacity: .6; cursor: wait; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.week-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-block: 10px 14px; text-align: center; }
-.week-nav h2 { font-size: clamp(.95rem, 3vw, 1.4rem); }
-.week-days { display: grid; gap: 12px; }
+.month-nav { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin-bottom: 12px; text-align: center; }
+.month-nav h2 { font-size: clamp(1.05rem, 3vw, 1.55rem); text-transform: capitalize; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; }
+.month-weekdays { color: var(--muted); font-size: .8rem; margin-bottom: 6px; }
+.month-date { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: clamp(48px, 8vw, 66px); min-width: 0; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #242526; color: var(--ink); font: inherit; font-weight: 750; cursor: pointer; }
+.month-date:hover { border-color: var(--accent); }
+.month-date[data-state="open"] { color: var(--accent); }
+.month-date[data-state="closed"] { color: var(--muted); background: transparent; }
+.month-date[data-state="blocked"] { color: var(--muted); background: repeating-linear-gradient(135deg, #18191B 0 6px, #242526 6px 8px); }
+.month-date[aria-pressed="true"] { border-color: var(--accent); color: var(--base); background: var(--accent); }
+.month-date[aria-current="date"] strong { text-decoration: underline; text-underline-offset: 3px; }
+.month-count { font-size: .7rem; font-weight: 650; }
+#month-hint { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+#selected-day:not(:empty) { margin-top: 14px; }
 .day-header, .publish { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .day-header h3 { font-size: 1.2rem; }
 .day-note, .slot-state, .slot-customer { color: var(--muted); font-size: .9rem; }

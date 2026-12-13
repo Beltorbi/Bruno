@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, get, list, put } from "@vercel/blob";
 import { hasSession, sameOrigin } from "../lib/admin-session.js";
 
 const services = new Map([
@@ -12,7 +12,7 @@ const localClock = new Intl.DateTimeFormat("sv-SE", {
 });
 const hourPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-const temporarySchedule = { from: "2026-12-10", through: "2026-12-13", opens: 600, closes: 1260, duration: 45 };
+const regularSchedule = { from: "2026-12-11", weekdays: [5, 6, 0], opens: 600, closes: 1260, duration: 45 };
 const pathFor = (date) => `agenda/${date}.json`;
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -27,9 +27,10 @@ function isFuture(date, time) {
   return `${date} ${time}` > localClock.format(new Date());
 }
 
-function temporarySlots(date) {
-  const { from, through, opens, closes, duration } = temporarySchedule;
-  if (date < from || date > through) return [];
+function standardSlots(date) {
+  const { from, weekdays, opens, closes, duration } = regularSchedule;
+  const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+  if (date < from || !weekdays.includes(weekday)) return [];
   const slots = [];
   for (let start = opens; start + duration <= closes; start += duration) {
     const hour = String(Math.floor(start / 60)).padStart(2, "0");
@@ -41,7 +42,7 @@ function temporarySlots(date) {
 
 async function readDay(date) {
   const result = await get(pathFor(date), { access: "private", useCache: false });
-  if (!result) return { slots: temporarySlots(date), cancellations: [], dayBlocked: false, etag: null };
+  if (!result) return { slots: standardSlots(date), cancellations: [], dayBlocked: false, etag: null };
   const { slots, cancellations = [], dayBlocked = false } = await new Response(result.stream).json();
   // Blob's read endpoint may prefix the stored version with W/. Writes compare the strong tag.
   const etag = result.blob.etag?.replace(/^W\//, "");
@@ -80,7 +81,12 @@ export async function GET(request) {
   const query = new URL(request.url).searchParams;
   if (query.get("admin") === "1") {
     if (!hasSession(request)) return json({ error: "Inicia sesión." }, 401);
-    return adminWeek(query.get("week"));
+    if (query.has("month")) return adminMonth(query.get("month"));
+    if (query.has("week")) return adminWeek(query.get("week"));
+    const date = query.get("date");
+    if (!isDate(date)) return json({ error: "Fecha inválida." }, 400);
+    try { return json(adminDay(date, await readDay(date))); }
+    catch { return json({ error: "No se pudo consultar la agenda." }, 503); }
   }
   const date = query.get("date");
   if (!isDate(date)) return json({ error: "Fecha inválida." }, 400);
@@ -190,6 +196,37 @@ function adminDay(date, { slots, dayBlocked, etag }) {
       id: reservation.id, name: reservation.name, phone: reservation.phone, service: reservation.service.name
     }, blockedWhenFreed: afterCancellation === "blocked" } : {})
   })) };
+}
+
+function daySummary(date, { slots, dayBlocked = false }) {
+  return {
+    date, dayBlocked,
+    bookings: slots.filter((slot) => slot.status === "booked").length,
+    available: dayBlocked ? 0 : slots.filter((slot) => slot.status === "available").length
+  };
+}
+
+async function adminMonth(month) {
+  const first = typeof month === "string" ? month + "-01" : "";
+  if (!isDate(first)) return json({ error: "Mes inválido." }, 400);
+  const last = new Date(first + "T00:00:00Z");
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  const dates = Array.from({ length: last.getUTCDate() }, (_, offset) =>
+    `${month}-${String(offset + 1).padStart(2, "0")}`);
+  try {
+    const saved = new Set();
+    let cursor;
+    do {
+      const page = await list({ prefix: `agenda/${month}-`, cursor });
+      for (const { pathname } of page.blobs) saved.add(pathname);
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return json({ days: await Promise.all(dates.map(async (date) => daySummary(date,
+      saved.has(pathFor(date)) ? await readDay(date) : { slots: standardSlots(date) }
+    ))) });
+  } catch {
+    return json({ error: "No se pudo consultar el calendario." }, 503);
+  }
 }
 
 async function adminWeek(week) {

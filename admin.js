@@ -3,19 +3,20 @@ const login = byId("login");
 const logout = byId("logout");
 const statusMessage = byId("status");
 const agenda = byId("agenda");
-const days = byId("week-days");
+const monthDays = byId("month-days");
+const selectedDay = byId("selected-day");
 const dialog = byId("delete-dialog");
-const previous = byId("previous-week");
-const next = byId("next-week");
-const dayMs = 86400000;
+const previous = byId("previous-month");
+const next = byId("next-month");
 const madridDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid", dateStyle: "short" });
 const headings = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", dateStyle: "full" });
-const shortDate = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-const today = Date.parse(madridDate.format(new Date()) + "T00:00:00Z");
-const monday = today - ((new Date(today).getUTCDay() + 6) % 7) * dayMs;
-const dayKey = (timestamp) => new Date(timestamp).toISOString().slice(0, 10);
-let week = monday;
-let refreshId = 0;
+const monthFormat = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", month: "long", year: "numeric" });
+const today = madridDate.format(new Date());
+let month = new Date(today.slice(0, 7) + "-01T00:00:00Z");
+let selection = "";
+let monthRequest = 0;
+let dayRequest = 0;
+let monthSummary = [];
 let pendingDelete;
 let saving = false;
 
@@ -34,8 +35,10 @@ async function api(url, method = "GET", data) {
 }
 
 function showLogin(message = "") {
-  refreshId++;
-  days.replaceChildren();
+  monthRequest++;
+  dayRequest++;
+  monthDays.replaceChildren();
+  selectedDay.replaceChildren();
   agenda.hidden = logout.hidden = true;
   login.hidden = false;
   statusMessage.textContent = message;
@@ -91,21 +94,91 @@ function renderDay(day) {
   return card;
 }
 
-async function loadWeek(message = "") {
-  const id = ++refreshId;
-  byId("week-title").textContent = shortDate.formatRange(new Date(week), new Date(week + 6 * dayMs));
-  days.replaceChildren();
-  statusMessage.textContent = "Consultando la agenda…";
+function renderCalendar() {
+  const cells = [];
+  for (let i = 0; i < (month.getUTCDay() + 6) % 7; i++) {
+    const blank = document.createElement("span");
+    blank.setAttribute("aria-hidden", "true");
+    cells.push(blank);
+  }
+  for (const day of monthSummary) {
+    const date = document.createElement("button");
+    date.type = "button";
+    date.className = "month-date";
+    date.dataset.date = day.date;
+    date.dataset.state = day.dayBlocked ? "blocked" : day.available ? "open" : "closed";
+    date.setAttribute("aria-pressed", String(selection === day.date));
+    if (day.date === today) date.setAttribute("aria-current", "date");
+    const when = headings.format(new Date(day.date + "T00:00:00Z"));
+    const state = day.dayBlocked ? "día bloqueado" : day.available ? "con horas disponibles" : "sin horas disponibles";
+    date.setAttribute("aria-label", `${when}, ${day.bookings} reservas, ${state}`);
+    const number = document.createElement("strong");
+    number.textContent = String(Number(day.date.slice(-2)));
+    date.append(number);
+    if (day.bookings) {
+      const count = document.createElement("span");
+      count.className = "month-count";
+      count.textContent = `${day.bookings} cita${day.bookings === 1 ? "" : "s"}`;
+      date.append(count);
+    }
+    date.addEventListener("click", () => loadDay(day.date, true));
+    cells.push(date);
+  }
+  monthDays.replaceChildren(...cells);
+}
+
+async function loadMonth() {
+  const id = ++monthRequest;
+  ++dayRequest;
+  selection = "";
+  monthSummary = [];
+  byId("month-title").textContent = monthFormat.format(month);
+  selectedDay.replaceChildren();
+  monthDays.replaceChildren();
+  statusMessage.textContent = "Consultando el calendario…";
   try {
-    const result = await api("/api/reservas?admin=1&week=" + dayKey(week));
-    if (id !== refreshId) return;
-    days.replaceChildren(...result.days.map(renderDay));
-    statusMessage.textContent = message;
+    const result = await api("/api/reservas?admin=1&month=" + month.toISOString().slice(0, 7));
+    if (id !== monthRequest) return;
+    monthSummary = result.days;
+    renderCalendar();
+    statusMessage.textContent = "";
   } catch (error) {
-    if (id !== refreshId) return;
+    if (id !== monthRequest) return;
     if (error.status === 401) showLogin("Inicia sesión para consultar la agenda.");
     else statusMessage.textContent = error.message;
   }
+}
+
+async function loadDay(date, moveFocus = false, message = "") {
+  if (saving && moveFocus) return;
+  const id = ++dayRequest;
+  selection = date;
+  for (const button of monthDays.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.date === date));
+  }
+  selectedDay.replaceChildren();
+  statusMessage.textContent = "Consultando las horas…";
+  try {
+    const day = await api("/api/reservas?admin=1&date=" + date);
+    if (id !== dayRequest) return;
+    const card = renderDay(day);
+    selectedDay.replaceChildren(card);
+    statusMessage.textContent = message;
+    if (moveFocus) card.querySelector("h3").focus();
+  } catch (error) {
+    if (id !== dayRequest) return;
+    if (error.status === 401) showLogin("Tu sesión ha caducado. Vuelve a entrar.");
+    else statusMessage.textContent = error.message;
+  }
+}
+
+function refreshDaySummary(day) {
+  monthSummary = monthSummary.map((item) => item.date === day.date ? {
+    date: day.date, dayBlocked: day.dayBlocked,
+    bookings: day.slots.filter(({ status }) => status === "booked").length,
+    available: day.dayBlocked ? 0 : day.slots.filter(({ status }) => status === "available").length
+  } : item);
+  renderCalendar();
 }
 
 async function updateDay(day, action, button) {
@@ -116,12 +189,13 @@ async function updateDay(day, action, button) {
   try {
     const updated = await api("/api/reservas", "PUT", { ...action, date: day.date, version: day.version });
     const replacement = renderDay(updated);
-    days.querySelector(`[data-date="${day.date}"]`)?.replaceWith(replacement);
+    selectedDay.replaceChildren(replacement);
+    refreshDaySummary(updated);
     replacement.querySelector("h3").focus({ preventScroll: true });
     statusMessage.textContent = action.action === "delete-booking" ? "Cita borrada." : "Agenda actualizada.";
   } catch (error) {
     if (error.status === 401) showLogin("Tu sesión ha caducado. Vuelve a entrar.");
-    else if (error.status === 409) await loadWeek(error.message);
+    else if (error.status === 409) await loadDay(day.date, false, error.message);
     else statusMessage.textContent = error.message;
   } finally {
     saving = false;
@@ -140,15 +214,15 @@ dialog.addEventListener("close", () => {
 
 for (const [button, direction] of [[previous, -1], [next, 1]]) {
   button.addEventListener("click", () => {
-    week += direction * 7 * dayMs;
-    loadWeek();
+    month = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + direction, 1));
+    loadMonth();
   });
 }
 
 function openAgenda() {
   login.hidden = true;
   agenda.hidden = logout.hidden = false;
-  loadWeek();
+  loadMonth();
 }
 
 login.addEventListener("submit", async (event) => {

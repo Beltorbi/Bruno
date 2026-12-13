@@ -24,13 +24,20 @@
       <input id="password" name="password" type="password" autocomplete="current-password" maxlength="2048" required>
       <button class="button" type="submit">Entrar</button>
     </form>
-    <section id="agenda" aria-labelledby="week-title" hidden>
-      <div class="week-nav">
-        <button id="previous-week" type="button" class="button secondary" aria-label="Semana anterior">‹</button>
-        <h2 id="week-title"></h2>
-        <button id="next-week" type="button" class="button secondary" aria-label="Semana siguiente">›</button>
+    <section id="agenda" aria-labelledby="month-title" hidden>
+      <div class="card month-card">
+        <div class="month-nav">
+          <button id="previous-month" type="button" class="button secondary" aria-label="Mes anterior">‹</button>
+          <h2 id="month-title" aria-live="polite"></h2>
+          <button id="next-month" type="button" class="button secondary" aria-label="Mes siguiente">›</button>
+        </div>
+        <div class="month-grid month-weekdays" aria-hidden="true">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div class="month-grid" id="month-days" role="group" aria-labelledby="month-title"></div>
+        <p id="month-hint">Selecciona un día para consultar sus horas y reservas.</p>
       </div>
-      <div id="week-days" class="week-days"></div>
+      <div id="selected-day"></div>
     </section>
   </main>
   <template id="day-template">
