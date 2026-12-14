@@ -1,5 +1,8 @@
 {
-  "rewrites": [{ "source": "/admin", "destination": "/admin.html" }],
+  "rewrites": [
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/cookies", "destination": "/cookies.html" }
+  ],
   "headers": [
     {
       "source": "/admin",

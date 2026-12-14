@@ -128,7 +128,10 @@
     .location { padding-block: 30px 42px; border-top: 1px solid var(--line); }
     .footer-grid { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(20px, 4vw, 44px); }
     .map-placeholder { display: grid; place-items: center; overflow: hidden; min-height: 255px; padding: 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: repeating-linear-gradient(35deg, transparent 0 42px, #18191B 43px 47px, transparent 48px 83px), repeating-linear-gradient(117deg, #212224 0 57px, #424345 58px 63px, #212224 64px 105px); }
-    .map-placeholder p { padding: 10px 14px; border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 700; }
+    .map-consent { max-width: 470px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+    .map-consent p { margin: 6px 0 12px; color: var(--muted); }
+    .map-consent a { color: var(--accent); }
+    .map-consent-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 10px; }
     .map iframe { display: block; width: 100%; height: 255px; border: 1px solid var(--line); border-radius: var(--radius); }
     .contact { margin-top: 12px; }
     .contact dt { font-weight: 750; }
@@ -152,7 +155,8 @@
       .calendar-grid { gap: 3px; }
       .appointment { padding: 14px; }
       .location { padding-block: 25px; }
-      .map-placeholder, .map iframe { min-height: 200px; height: 200px; }
+      .map-placeholder { min-height: 200px; }
+      .map iframe { height: 200px; }
     }
     html { background: var(--base); scroll-padding-block-start: calc(var(--bar-height) + 12px); }
     body { isolation: isolate; background: transparent; }
@@ -198,6 +202,7 @@
     .footer-nav { padding-block: 0; border-top: 1px solid var(--line); background: #08090ac9; }
     .footer-nav .bar-inner { flex-wrap: wrap; padding-block: 12px; }
     .footer-nav nav a { display: inline; }
+    .footer-nav nav { flex-wrap: wrap; }
     @media (max-width: 650px) {
       .gallery { margin-block-start: 19px; }
       .gallery-grid { grid-auto-columns: calc((100% - var(--gallery-gap)) / 2); }
@@ -415,8 +420,20 @@
   <section class="location" id="contacto" aria-labelledby="contact-title">
     <div class="wrap footer-grid">
       <div class="map">
-        <div class="map-placeholder" id="map-placeholder"><p>Mapa pendiente de ubicación</p></div>
+        <div class="map-placeholder" id="map-placeholder">
+          <div class="map-consent" id="preferencias-cookies">
+            <strong id="map-consent-title" tabindex="-1">Mapa de Google</strong>
+            <p>Si aceptas, tu navegador se conectará a Google para mostrar el mapa. Google puede usar sus propias cookies.</p>
+            <p id="map-consent-status" hidden>El mapa está desactivado. También puedes usar el enlace «Abrir en Google Maps».</p>
+            <div class="map-consent-actions">
+              <button type="button" class="button" id="map-accept">Aceptar y ver mapa</button>
+              <button type="button" class="button" id="map-reject">Rechazar cookies del mapa</button>
+            </div>
+            <a href="/cookies">Política de cookies</a>
+          </div>
+        </div>
         <iframe id="map-frame" title="Ubicación de BS BARBER en Google Maps" loading="lazy"
+          data-src="https://maps.google.com/maps?hl=es&amp;z=17&amp;output=embed&amp;q=Carrer%20Salvador%20Lluch%2C%2014%2C%20Gav%C3%A0"
           referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
       </div>
       <section aria-labelledby="contact-title">
@@ -440,6 +457,8 @@
         <nav aria-label="Navegación del pie">
           <a href="#horarios">Horarios y precios</a>
           <a href="#contacto">Contacto</a>
+          <a href="/cookies">Política de cookies</a>
+          <a href="#preferencias-cookies" id="map-preferences">Preferencias de cookies</a>
         </nav>
       </div>
     </footer>
@@ -447,12 +466,10 @@
   <script>
     // Rellena estos campos con los datos que Bruno quiera publicar.
     // Horario de respaldo si la configuración publicada no carga.
-    // mapa es la URL del mapa integrado de Google Maps.
     const barberia = {
       horarios: [["Viernes a domingo", "10:00–21:00 h"]],
       direccion: "Carrer Salvador Lluch, 14, Gavà",
-      telefono: "607 53 73 37",
-      mapa: "https://maps.google.com/maps?hl=es&z=17&output=embed&q=Carrer%20Salvador%20Lluch%2C%2014%2C%20Gav%C3%A0"
+      telefono: "607 53 73 37"
     };
 
     const byId = (id) => document.getElementById(id);
@@ -579,14 +596,8 @@
       phone.textContent = barberia.telefono;
       byId("phone").replaceChildren(phone);
     }
-    if (barberia.mapa) {
-      const map = byId("map-frame");
-      map.src = barberia.mapa;
-      map.hidden = false;
-      byId("map-placeholder").hidden = true;
-    }
-
   </script>
+  <script type="module" src="./map-cookies.js"></script>
   <script type="module" src="./citas.js"></script>
   <script type="module" src="./reservas.js"></script>
 </body>
