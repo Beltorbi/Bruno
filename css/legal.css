@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  --base: #07080A;
+  --paper: #18191B;
+  --ink: #F5F5F6;
+  --muted: #BFBFC0;
+  --accent: #A8D8F4;
+  --accent-text: #07080A;
+  --line: #424345;
+  --radius: 22px;
+  --body: "Aptos", "Segoe UI", system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--base); }
+body { margin: 0; isolation: isolate; color: var(--ink); font: 1rem/1.6 var(--body); }
+body::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#07080a66, #07080a99), url("../img/fondo/fondo-blur.webp") center / cover no-repeat;
+}
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+a { color: var(--accent); text-underline-offset: 3px; }
+
+.legal {
+  width: min(760px, calc(100% - 32px));
+  margin: clamp(16px, 5vw, 56px) auto;
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #18191bf2;
+}
+.legal-back { display: inline-block; margin-bottom: 16px; }
+.legal h1 { margin: 0 0 12px; color: var(--accent); font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; letter-spacing: -.03em; }
+.legal h2 { margin: 30px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--accent); font-size: 1.2rem; line-height: 1.3; }
+.legal p { margin: 0 0 12px; }
+.legal ul { margin: 0 0 12px; padding-left: 20px; }
+.legal li { margin-bottom: 4px; }
+.legal code { font-size: .95em; }
+.legal-table { overflow-x: auto; }
+.legal table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.legal th, .legal td { padding: 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.legal th { background: var(--accent); color: var(--accent-text); }
+.legal td:first-child { font-weight: 700; white-space: nowrap; }
+
+@media (max-width: 560px) {
+  .legal table, .legal tbody, .legal tr, .legal td { display: block; }
+  .legal thead { display: none; }
+  .legal tr { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .legal td { border: 0; border-top: 1px solid var(--line); }
+  .legal td:first-child { border-top: 0; background: var(--accent); color: var(--accent-text); white-space: normal; overflow-wrap: anywhere; }
+  .legal td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .8rem; font-weight: 700; }
+}

@@ -10,7 +10,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; color: var(--ink); background: linear-gradient(#07080a70, #07080aaa), url("/Fotos/Foto%20fondo/Fondo%20Blur.webp") center / cover fixed no-repeat, var(--base); min-height: 100vh; }
+body { margin: 0; color: var(--ink); background: linear-gradient(#07080a70, #07080aaa), url("/img/fondo/fondo-blur.webp") center / cover fixed no-repeat, var(--base); min-height: 100vh; }
 h1, h2, h3, p { margin: 0; }
 .wrap { width: min(1050px, calc(100% - 32px)); margin-inline: auto; }
 .bar { background: #08090A; border-bottom: 1px solid var(--line); }

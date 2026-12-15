@@ -1,0 +1,8 @@
+﻿# Documentos privados (contratos, PDFs): nunca a GitHub ni a la web
+documentos/
+
+# Dependencias y archivos locales
+node_modules/
+.vercel/
+.env*
+.claude/settings.local.json
