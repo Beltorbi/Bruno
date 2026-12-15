@@ -127,15 +127,9 @@
     }
     .location { padding-block: 30px 42px; border-top: 1px solid var(--line); }
     .footer-grid { display: grid; grid-template-columns: 1.25fr 1fr; align-items: start; gap: clamp(20px, 4vw, 44px); }
-    .map { margin: 0; }
-    .map-view { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
-    .map img { display: block; width: 100%; height: 255px; object-fit: cover; background: #e8e5de; }
-    .map-pin { position: absolute; inset: 50% auto auto 50%; width: 27px; height: 27px; transform: translate(-50%, -87%) rotate(-45deg); border: 2px solid #b3261e; border-radius: 50% 50% 50% 0; background: #ea4335; box-shadow: 0 2px 6px #0005; pointer-events: none; }
-    .map-pin::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #8c1d18; }
-    .map-open { position: absolute; top: 12px; left: 12px; display: inline-flex; gap: 7px; align-items: center; min-height: 42px; padding: 8px 12px; border-radius: 5px; background: #fff; color: #135bc9; font-size: .875rem; font-weight: 650; text-decoration: none; box-shadow: 0 1px 5px #0004; }
-    .map-open:hover { text-decoration: underline; }
-    .map-open:focus-visible { outline: 2px solid #135bc9; outline-offset: -4px; }
-    .map-credit { margin: 4px 4px 0; color: var(--muted); font-size: .75rem; }
+    .map-placeholder { display: grid; place-items: center; overflow: hidden; min-height: 255px; padding: 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); background: repeating-linear-gradient(35deg, transparent 0 42px, #18191B 43px 47px, transparent 48px 83px), repeating-linear-gradient(117deg, #212224 0 57px, #424345 58px 63px, #212224 64px 105px); }
+    .map-placeholder p { padding: 10px 14px; border-radius: 8px; background: var(--paper); color: var(--ink); font-weight: 700; }
+    .map iframe { display: block; width: 100%; height: 255px; border: 1px solid var(--line); border-radius: var(--radius); }
     .contact { margin-top: 12px; }
     .contact dt { font-weight: 750; }
     .contact dd { margin-bottom: 9px; color: var(--muted); overflow-wrap: anywhere; }
@@ -158,7 +152,7 @@
       .calendar-grid { gap: 3px; }
       .appointment { padding: 14px; }
       .location { padding-block: 25px; }
-      .map img { height: 200px; }
+      .map-placeholder, .map iframe { min-height: 200px; height: 200px; }
     }
     html { background: var(--base); scroll-padding-block-start: calc(var(--bar-height) + 12px); }
     body { isolation: isolate; background: transparent; }
@@ -204,7 +198,6 @@
     .footer-nav { padding-block: 0; border-top: 1px solid var(--line); background: #08090ac9; }
     .footer-nav .bar-inner { flex-wrap: wrap; padding-block: 12px; }
     .footer-nav nav a { display: inline; }
-    .footer-nav nav { flex-wrap: wrap; }
     @media (max-width: 650px) {
       .gallery { margin-block-start: 19px; }
       .gallery-grid { grid-auto-columns: calc((100% - var(--gallery-gap)) / 2); }
@@ -421,14 +414,11 @@
 
   <section class="location" id="contacto" aria-labelledby="contact-title">
     <div class="wrap footer-grid">
-      <figure class="map">
-        <div class="map-view">
-          <img src="./mapa-gava.webp" alt="Plano de Carrer Salvador Lluch, 14, Gavà" width="640" height="320" loading="lazy">
-          <span class="map-pin" aria-hidden="true"></span>
-          <a class="map-open" id="map-open" aria-disabled="true">Abrir en Google Maps <span aria-hidden="true">↗</span></a>
-        </div>
-        <figcaption class="map-credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></figcaption>
-      </figure>
+      <div class="map">
+        <div class="map-placeholder" id="map-placeholder"><p>Mapa pendiente de ubicación</p></div>
+        <iframe id="map-frame" title="Ubicación de BS BARBER en Google Maps" loading="lazy"
+          referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+      </div>
       <section aria-labelledby="contact-title">
         <h2 id="contact-title">Ubicación y contacto</h2>
         <dl class="contact">
@@ -450,7 +440,6 @@
         <nav aria-label="Navegación del pie">
           <a href="#horarios">Horarios y precios</a>
           <a href="#contacto">Contacto</a>
-          <a href="/cookies">Política de cookies</a>
         </nav>
       </div>
     </footer>
@@ -458,10 +447,12 @@
   <script>
     // Rellena estos campos con los datos que Bruno quiera publicar.
     // Horario de respaldo si la configuración publicada no carga.
+    // mapa es la URL del mapa integrado de Google Maps.
     const barberia = {
       horarios: [["Viernes a domingo", "10:00–21:00 h"]],
       direccion: "Carrer Salvador Lluch, 14, Gavà",
-      telefono: "607 53 73 37"
+      telefono: "607 53 73 37",
+      mapa: "https://maps.google.com/maps?hl=es&z=17&output=embed&q=Carrer%20Salvador%20Lluch%2C%2014%2C%20Gav%C3%A0"
     };
 
     const byId = (id) => document.getElementById(id);
@@ -576,16 +567,11 @@
 
     if (barberia.direccion) {
       byId("address").textContent = barberia.direccion;
-      const address = encodeURIComponent(barberia.direccion);
       const directions = byId("directions");
-      directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + address;
-      const mapOpen = byId("map-open");
-      mapOpen.href = "https://www.google.com/maps/search/?api=1&query=" + address;
-      for (const link of [mapOpen, directions]) {
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.removeAttribute("aria-disabled");
-      }
+      directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(barberia.direccion);
+      directions.target = "_blank";
+      directions.rel = "noopener noreferrer";
+      directions.removeAttribute("aria-disabled");
     }
     if (barberia.telefono) {
       const phone = document.createElement("a");
@@ -593,6 +579,13 @@
       phone.textContent = barberia.telefono;
       byId("phone").replaceChildren(phone);
     }
+    if (barberia.mapa) {
+      const map = byId("map-frame");
+      map.src = barberia.mapa;
+      map.hidden = false;
+      byId("map-placeholder").hidden = true;
+    }
+
   </script>
   <script type="module" src="./citas.js"></script>
   <script type="module" src="./reservas.js"></script>
