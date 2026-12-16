@@ -5,12 +5,11 @@
 //  Quitar:    activo: false  (los mensajes se quedan guardados).
 // ─────────────────────────────────────────────────────────────
 const aviso = {
-  activo: false,
+  activo: true,
 
   // Cada línea es un mensaje. Van pasando uno detrás de otro.
   mensajes: [
-    "-20 % en corte + barba",
-    "Oferta válida hasta el 31 de diciembre",
+    "-20 % de descuento en el corte",
     "Reserva tu cita online",
   ],
 
