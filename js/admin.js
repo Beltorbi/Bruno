@@ -254,7 +254,7 @@ function contactMessage({ row, newTime }) {
   const booking = location.origin + "/#reservas";
   const message = newTime
     ? `${hello}, te escribimos desde BS BARBER. Hemos cambiado tu cita del ${when} de las ${row.time} a las ${newTime}. Si la nueva hora no te va bien, escríbenos por aquí.`
-    : `${hello}, te escribimos desde BS BARBER. Tu cita del ${when} a las ${row.time} (${row.service.name}) ha sido cancelada. Sentimos las molestias. Puedes reservar otra hora en ${booking} o escribirnos por aquí.`;
+    : `${hello}, te escribimos desde BS BARBER. Tu cita del ${when} a las ${row.time} (${row.service.name}) ha sido cancelada. Sentimos las molestias. Si quieres elegir otra hora, puedes reservar de nuevo en la web: ${booking}`;
   return { message, href: "https://wa.me/" + number + "?text=" + encodeURIComponent(message) };
 }
 
