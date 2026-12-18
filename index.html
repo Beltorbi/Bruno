@@ -435,9 +435,7 @@
       <div class="map">
         <div class="map-placeholder" id="map-placeholder">
           <div>
-            <button class="button" type="button" id="map-load" hidden>Ver mapa</button>
             <p id="map-pending">Mapa pendiente de ubicación</p>
-            <small id="map-note" hidden>Al cargarlo, Google puede usar sus cookies. <a href="./legal/cookies.html">Más información</a></small>
           </div>
         </div>
         <iframe id="map-frame" title="Ubicación de BS BARBER en Google Maps" loading="lazy"
@@ -612,19 +610,12 @@
       phone.textContent = barberia.telefono;
       byId("phone").replaceChildren(phone);
     }
-    // El mapa de Google solo se carga cuando el visitante lo pide (sus cookies son de terceros).
+    // El mapa de Google se muestra directamente al entrar.
     if (barberia.mapa) {
-      const mapButton = byId("map-load");
-      mapButton.hidden = false;
-      byId("map-note").hidden = false;
-      byId("map-pending").hidden = true;
-      mapButton.addEventListener("click", () => {
-        const map = byId("map-frame");
-        map.src = barberia.mapa;
-        map.hidden = false;
-        byId("map-placeholder").hidden = true;
-        map.focus();
-      });
+      const map = byId("map-frame");
+      map.src = barberia.mapa;
+      map.hidden = false;
+      byId("map-placeholder").hidden = true;
     }
 
   </script>
