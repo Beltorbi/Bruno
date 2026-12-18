@@ -10,6 +10,11 @@ const localClock = new Intl.DateTimeFormat("sv-SE", {
 });
 const hourPattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+// El teléfono es obligatorio en la web para poder avisar al cliente por WhatsApp si la cita cambia.
+function validPhone(value) {
+  const digits = value.replace(/[\s().-]/g, "");
+  return /^(?:(?:\+|00)?34)?[6-9]\d{8}$/.test(digits) || /^(?:\+|00)[1-9]\d{7,14}$/.test(digits);
+}
 const pathFor = (date) => `agenda/${date}.json`;
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -106,6 +111,7 @@ export async function POST(request) {
   const name = typeof body?.name === "string" ? body.name.trim() : "";
   const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
   if (!name) return json({ error: "Introduce tu nombre para confirmar la reserva." }, 400);
+  if (!validPhone(phone)) return json({ error: "Introduce un móvil válido para poder avisarte si la cita cambia." }, 400);
   if (!isDate(date) || typeof time !== "string" || !hourPattern.test(time) ||
       typeof requestId !== "string" || !uuidPattern.test(requestId) ||
       typeof serviceId !== "string" || name.length > 100 || phone.length > 40) {

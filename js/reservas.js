@@ -21,6 +21,32 @@ const phone = byId("booking-phone");
 const service = byId("booking-service");
 const conflictNotice = byId("booking-conflict");
 const nameError = byId("booking-name-error");
+const phoneError = byId("booking-phone-error");
+const remember = byId("booking-remember");
+const customerKey = "bs-barber-cliente";
+
+// Móvil español (9 cifras, empieza por 6-9) o número internacional con prefijo: así se puede avisar por WhatsApp.
+function validPhone(value) {
+  const digits = value.trim().replace(/[\s().-]/g, "");
+  return /^(?:(?:\+|00)?34)?[6-9]\d{8}$/.test(digits) || /^(?:\+|00)[1-9]\d{7,14}$/.test(digits);
+}
+
+// Si el cliente lo pidió, su nombre y teléfono se guardan solo en su navegador para la próxima reserva.
+try {
+  const saved = JSON.parse(localStorage.getItem(customerKey) ?? "null");
+  if (saved && typeof saved.name === "string" && typeof saved.phone === "string") {
+    byId("booking-name").value = saved.name;
+    byId("booking-phone").value = saved.phone;
+    remember.checked = true;
+  }
+} catch { /* almacenamiento no disponible */ }
+
+function rememberCustomer(customer) {
+  try {
+    if (remember.checked) localStorage.setItem(customerKey, JSON.stringify(customer));
+    else localStorage.removeItem(customerKey);
+  } catch { /* almacenamiento no disponible */ }
+}
 const form = byId("booking-form");
 const hours = byId("booking-hours");
 const confirmButton = byId("booking-submit");
@@ -166,6 +192,7 @@ function renderHours(slots) {
         if (time !== selectedTime || !requestId) requestId = crypto.randomUUID();
         selectedTime = time;
         clearNameError();
+        clearPhoneError();
         updateSummary();
         showView("review");
       });
@@ -228,13 +255,22 @@ function clearNameError() {
   nameError.hidden = true;
 }
 
+function clearPhoneError() {
+  phone.removeAttribute("aria-invalid");
+  phoneError.hidden = true;
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (submitting) return;
-  if (!name.value.trim()) {
-    name.setAttribute("aria-invalid", "true");
-    nameError.hidden = false;
-    name.focus();
+  const missingName = !name.value.trim();
+  const badPhone = !validPhone(phone.value);
+  if (missingName) name.setAttribute("aria-invalid", "true");
+  nameError.hidden = !missingName;
+  if (badPhone) phone.setAttribute("aria-invalid", "true");
+  phoneError.hidden = !badPhone;
+  if (missingName || badPhone) {
+    (missingName ? name : phone).focus();
     return;
   }
   const payload = {
@@ -264,6 +300,7 @@ form.addEventListener("submit", async (event) => {
       byId("booking-confirmed-service").textContent = result.service.name;
       byId("booking-confirmed-price").textContent = result.service.price;
       byId("booking-confirmed-when").textContent = label(selectedDate) + " · " + result.time;
+      rememberCustomer({ name: payload.name, phone: payload.phone });
       document.dispatchEvent(new CustomEvent("booking-confirmed", {
         detail: { date: payload.date, requestId: payload.requestId }
       }));
@@ -313,6 +350,7 @@ window.addEventListener("hashchange", () => {
   if (location.hash === "#reservas" && view === "hours") loadHours();
 });
 name.addEventListener("input", clearNameError);
+phone.addEventListener("input", clearPhoneError);
 service.addEventListener("change", () => {
   selectedTime = requestId = null;
   loadHours(false);
