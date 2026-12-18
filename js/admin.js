@@ -249,9 +249,11 @@ function showContactNotice({ row, newTime }) {
   const number = whatsappNumber(row.phone);
   if (number) {
     const when = headings.format(asDate(row.date));
+    const hello = row.name ? `Hola ${row.name}` : "Hola";
+    const booking = location.origin + "/#reservas";
     const message = newTime
-      ? `Hola, te escribimos desde BS BARBER. Hemos cambiado tu cita del ${when} de las ${row.time} a las ${newTime}. Si la nueva hora no te va bien, escríbenos por aquí.`
-      : `Hola, te escribimos desde BS BARBER. Hemos cancelado tu cita del ${when} a las ${row.time}. Sentimos las molestias. Si quieres elegir otra hora, escríbenos por aquí.`;
+      ? `${hello}, te escribimos desde BS BARBER. Hemos cambiado tu cita del ${when} de las ${row.time} a las ${newTime}. Si la nueva hora no te va bien, escríbenos por aquí.`
+      : `${hello}, te escribimos desde BS BARBER. Tu cita del ${when} a las ${row.time} (${row.service.name}) ha sido cancelada. Sentimos las molestias. Puedes reservar otra hora en ${booking} o escribirnos por aquí.`;
     link.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
     link.hidden = false;
     text.textContent = "Abre WhatsApp para revisar y enviar el mensaje.";
@@ -435,7 +437,8 @@ function confirmStatus(day, row, action) {
   const cancel = action === "cancel-booking";
   openEditor({
     title: cancel ? "Cancelar cita" : "Marcar como no presentado",
-    context: `${row.name} · ${row.time}–${row.end}`,
+    context: `${row.name} · ${row.time}–${row.end}` +
+      (cancel && row.phone ? ". Al confirmar te saldrá un botón para avisarle por WhatsApp con el mensaje ya escrito." : ""),
     action: cancel ? "Confirmar cancelación" : "Confirmar",
     submit: async () => {
       await mutateDay(day, { action, appointmentId: row.id });

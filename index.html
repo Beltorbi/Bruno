@@ -102,6 +102,8 @@
     #booking-form small { color: var(--muted); font-weight: 500; }
     #booking-form input, #booking-form select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
     #booking-form [aria-invalid="true"] { border-color: #ff9a9a; }
+    #booking-form .booking-remember { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 500; color: var(--muted); cursor: pointer; }
+    #booking-form .booking-remember input { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
     .booking-error { color: #ffaaaa; }
     .booking-conflict { display: grid; grid-template-columns: auto 1fr; gap: 10px; width: 100%; padding: 12px; border: 1px solid #aa5a65; border-radius: 10px; background: #352329; }
     .booking-conflict-icon { color: #ffaaaa; font-size: 1.65rem; line-height: 1; }
@@ -366,8 +368,10 @@
               <label for="booking-name">Nombre <small>(obligatorio)</small></label>
               <input id="booking-name" name="name" autocomplete="name" maxlength="100" required aria-describedby="booking-name-error">
               <p class="booking-error" id="booking-name-error" role="alert" hidden>Introduce tu nombre para confirmar la reserva</p>
-              <label for="booking-phone">Teléfono <small>(opcional)</small></label>
-              <input id="booking-phone" name="phone" type="tel" autocomplete="tel" maxlength="40">
+              <label for="booking-phone">Teléfono <small>(obligatorio, para avisarte si tu cita cambia)</small></label>
+              <input id="booking-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="40" required aria-describedby="booking-phone-error">
+              <p class="booking-error" id="booking-phone-error" role="alert" hidden>Introduce un móvil válido, por ejemplo 612 345 678</p>
+              <label class="booking-remember"><input type="checkbox" id="booking-remember"> Recordar mi nombre y teléfono en este dispositivo</label>
               <button class="button" id="booking-submit" type="submit">Confirmar reserva</button>
             </fieldset>
           </form>
