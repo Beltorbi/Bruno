@@ -2,6 +2,7 @@ import { get, list } from "@vercel/blob";
 import { hasSession, sameOrigin } from "../lib/admin-session.js";
 import { adminAppointment, madridDate } from "../lib/appointments.js";
 import { normalizeSchedule } from "../lib/availability.js";
+import { erasePersonalData, personalDataExpired } from "../lib/privacy.js";
 import { publicServices, readConfig, serviceSnapshot, writeConfig } from "../lib/business-config.js";
 
 const reply = (data, status = 200) =>
@@ -29,6 +30,7 @@ async function report(from, through, dashboard) {
       const blob = await get(pathname, { access: "private", useCache: false });
       if (!blob) return;
       const day = normalizeSchedule(date, await new Response(blob.stream).json());
+      if (personalDataExpired(date)) erasePersonalData(day);
       for (const item of day.bookings) {
         const row = adminAppointment(date, item);
         const paidOn = row.payment?.paidOn;

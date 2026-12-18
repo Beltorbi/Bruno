@@ -1,4 +1,5 @@
 {
+  "crons": [{ "path": "/api/limpieza", "schedule": "0 4 * * *" }],
   "rewrites": [{ "source": "/admin", "destination": "/admin.html" }],
   "headers": [
     {

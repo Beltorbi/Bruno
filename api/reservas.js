@@ -4,6 +4,7 @@ import { hasSession, sameOrigin } from "../lib/admin-session.js";
 import { bookingDuration, dayStarts, intersects, mergeOpenings, minutesOf, normalizeSchedule, startStatus, timeOf } from "../lib/availability.js";
 import { publicServices, readConfig, serviceSnapshot } from "../lib/business-config.js";
 import { adminAppointment, cancelledAppointment, readPayment } from "../lib/appointments.js";
+import { erasePersonalData, personalDataExpired } from "../lib/privacy.js";
 const localClock = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short"
 });
@@ -30,6 +31,8 @@ async function readDay(date, config) {
   // Blob's read endpoint may prefix the stored version with W/. Writes compare the strong tag.
   const etag = result.blob.etag?.replace(/^W\//, "");
   if (!etag) throw new Error("Missing agenda version");
+  // Aunque la limpieza diaria aún no haya pasado, no se muestran datos personales caducados.
+  if (personalDataExpired(date)) erasePersonalData(stored);
   return { ...normalizeSchedule(date, stored, config), etag };
 }
 
