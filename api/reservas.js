@@ -354,15 +354,21 @@ export async function PUT(request) {
     if (version !== day.etag) return json({ error: "La agenda cambió. Se actualizará la vista." }, 409);
     const error = changeDay(day, change, config);
     if (error) return json({ error }, 400);
-    if (change.acknowledgeAffected !== true &&
-        (change.action === "block-range" || (change.action === "block-day" && change.blocked))) {
+    if (change.action === "block-range" || (change.action === "block-day" && change.blocked)) {
       const range = change.action === "block-range"
         ? { start: minutesOf(change.start), end: minutesOf(change.end) }
         : { start: 0, end: 1440 };
-      const affected = day.bookings.map((item) => adminAppointment(date, item)).filter(({ time, end, status }) =>
-        status === "confirmed" && isFuture(date, end) && intersects(minutesOf(time), minutesOf(end), range)
-      ).map(({ time, end, name }) => ({ time, end, name })).sort((a, b) => a.time.localeCompare(b.time));
-      if (affected.length) return json({ affected, error: "El bloqueo coincide con citas confirmadas." }, 409);
+      const affectedSlots = day.bookings.filter((item) => {
+        const { time, end, status } = adminAppointment(date, item);
+        return status === "confirmed" && isFuture(date, end) && intersects(minutesOf(time), minutesOf(end), range);
+      });
+      if (change.acknowledgeAffected !== true && affectedSlots.length) {
+        const affected = affectedSlots.map((item) => adminAppointment(date, item))
+          .map(({ id, time, end, name }) => ({ id, time, end, name })).sort((a, b) => a.time.localeCompare(b.time));
+        return json({ affected, error: "El bloqueo coincide con citas confirmadas." }, 409);
+      }
+      // Bruno eligió cancelar las citas afectadas: se cancelan y el panel prepara los avisos.
+      if (change.cancelAffected === true) for (const slot of affectedSlots) removeReservation(day, slot);
     }
     try {
       const result = await writeDay(date, day);

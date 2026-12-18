@@ -210,12 +210,18 @@ async function runAction(day, action, control) {
 function confirmAffectedBlock(day, action, affected) {
   const list = el("ul", undefined, "affected-list");
   for (const { time, end, name } of affected) list.append(el("li", `${time}–${end} · ${name || "Cliente"}`));
+  const choice = field("affected", "¿Qué hacemos con estas citas?", { value: "cancel", items: [
+    ["cancel", affected.length === 1 ? "Cancelarla y avisar al cliente por WhatsApp" : "Cancelarlas y avisar a los clientes por WhatsApp"],
+    ["keep", affected.length === 1 ? "Mantenerla (la gestiono yo)" : "Mantenerlas (las gestiono yo)"]
+  ] });
   openEditor({
-    title: "El bloqueo coincide con citas confirmadas",
-    context: "Las citas de la lista se mantienen. Si no puedes atenderlas, entra en Citas para cambiar su hora o cancelarlas y avisar al cliente.",
-    fields: [list], action: "Bloquear y mantener citas",
-    submit: async () => {
-      try { await mutateDay(day, { ...action, acknowledgeAffected: true }); }
+    title: affected.length === 1 ? "Hay 1 cita en lo que vas a bloquear" : `Hay ${affected.length} citas en lo que vas a bloquear`,
+    context: "Si las cancelas, en esta misma ventana te saldrá el mensaje de WhatsApp para cada cliente.",
+    fields: [list, choice], action: "Bloquear",
+    submit: async (values) => {
+      const cancel = values.affected !== "keep";
+      let updated;
+      try { updated = await mutateDay(day, { ...action, acknowledgeAffected: true, cancelAffected: cancel }); }
       catch (error) {
         if (error.status === 409) {
           await loadDay(day.date);
@@ -223,6 +229,10 @@ function confirmAffectedBlock(day, action, affected) {
         }
         throw error;
       }
+      if (!cancel) return;
+      const ids = new Set(affected.map(({ id }) => id));
+      const rows = updated.appointments.filter((item) => ids.has(item.id) && item.status === "cancelled");
+      if (rows.length) return { contact: rows.map((row) => ({ row })) };
     }
   });
 }
@@ -258,57 +268,97 @@ function contactMessage({ row, newTime }) {
   return { message, href: "https://wa.me/" + number + "?text=" + encodeURIComponent(message) };
 }
 
-// Justo después de cancelar o mover una cita, la misma ventana pasa a "Avisa al cliente",
-// con el mensaje a la vista y el botón de WhatsApp, para que no se pase por alto.
-function showContactInEditor(contact) {
-  const { row, newTime } = contact;
-  const { message, href, problem } = contactMessage(contact);
+// Justo después de cancelar o mover citas, la misma ventana pasa a "Avisa al cliente",
+// con el mensaje a la vista y un botón de WhatsApp por cliente, para que no se pase por alto.
+function contactButton(contact, label, onOpen) {
+  const { href } = contactMessage(contact);
+  const link = el("a", label, "button contact-open");
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.addEventListener("click", () => onOpen(link));
+  return link;
+}
+
+function showContactInEditor(contactOrList) {
+  const contacts = Array.isArray(contactOrList) ? contactOrList : [contactOrList];
+  const pending = new Set(contacts.filter((contact) => contactMessage(contact).href));
+  const close = byId("editor-close");
+  const done = (contact, link) => {
+    pending.delete(contact);
+    link.classList.add("contact-done");
+    link.textContent = "✓ WhatsApp abierto · " + (contact.row.name || "Cliente");
+    if (!pending.size) close.textContent = "Hecho";
+  };
   editorSubmit = null;
-  let notified = false;
-  byId("editor-title").textContent = "Avisa al cliente";
+  const single = contacts.length === 1 ? contacts[0] : null;
+  byId("editor-title").textContent = single ? "Avisa al cliente" : `Avisa a los ${contacts.length} clientes`;
   const description = byId("editor-context");
-  description.textContent = (newTime ? "Cita cambiada" : "Cita cancelada") +
-    ` · ${row.name || "Cliente"}` + (row.phone ? ` · ${row.phone}` : "");
+  description.textContent = single
+    ? (single.newTime ? "Cita cambiada" : "Cita cancelada") + ` · ${single.row.name || "Cliente"}` + (single.row.phone ? ` · ${single.row.phone}` : "")
+    : "Citas canceladas. Pulsa cada botón para abrir WhatsApp con el mensaje de ese cliente y envíalo.";
   description.hidden = false;
   const fields = [];
-  if (href) {
-    fields.push(el("p", "Este es el mensaje que le llegará. Puedes cambiarlo en WhatsApp antes de enviarlo:", "muted"));
-    fields.push(el("blockquote", message, "contact-preview"));
-    const link = el("a", "Abrir WhatsApp y avisar ↗", "button contact-open");
-    link.href = href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.addEventListener("click", () => {
-      notified = true;
-      byId("editor-close").textContent = "Hecho";
-    });
-    fields.push(link);
+  if (single) {
+    const { message, href, problem } = contactMessage(single);
+    if (href) {
+      fields.push(el("p", "Este es el mensaje que le llegará. Puedes cambiarlo en WhatsApp antes de enviarlo:", "muted"));
+      fields.push(el("blockquote", message, "contact-preview"));
+      fields.push(contactButton(single, "Abrir WhatsApp y avisar ↗", (link) => done(single, link)));
+    } else fields.push(el("p", problem, "contact-problem"));
   } else {
-    fields.push(el("p", problem, "contact-problem"));
+    const example = contacts.map(contactMessage).find(({ message }) => message);
+    if (example) {
+      fields.push(el("p", "Ejemplo del mensaje (cada uno lleva el nombre, el día y la hora de su cita):", "muted"));
+      fields.push(el("blockquote", example.message, "contact-preview"));
+    }
+    for (const contact of contacts) {
+      const { row } = contact;
+      const card = el("div", undefined, "contact-card");
+      card.append(el("strong", `${row.time} · ${row.name || "Cliente"}`), el("span", row.phone || "Sin teléfono", "muted"));
+      const { href, problem } = contactMessage(contact);
+      card.append(href ? contactButton(contact, "Avisar por WhatsApp ↗", (link) => done(contact, link)) : el("p", problem, "contact-problem"));
+      fields.push(card);
+    }
   }
   byId("editor-fields").replaceChildren(...fields);
   byId("editor-error").textContent = "";
   byId("editor-save").hidden = true;
-  const close = byId("editor-close");
-  close.textContent = href ? "Cerrar sin avisar" : "Entendido";
+  close.textContent = pending.size ? "Cerrar sin avisar" : "Entendido";
   editor.addEventListener("close", () => {
-    // Si se cerró sin abrir WhatsApp, el recordatorio se queda arriba en el panel.
-    if (!notified) showContactNotice(contact);
+    // Si se cerró sin avisar a alguien, el recordatorio se queda arriba en el panel.
+    if (pending.size) showContactNotice([...pending]);
   }, { once: true });
-  (href ? editor.querySelector(".contact-open") : close).focus();
+  (editor.querySelector(".contact-open") ?? close).focus();
 }
 
-function showContactNotice(contact) {
+function showContactNotice(contactOrList) {
   clearContactNotice();
+  const contacts = Array.isArray(contactOrList) ? contactOrList : [contactOrList];
   const link = byId("contact-whatsapp");
   const text = byId("contact-notice-text");
-  const { href, problem } = contactMessage(contact);
-  if (href) {
-    link.href = href;
-    link.hidden = false;
-    text.textContent = "Todavía no has avisado al cliente. Abre WhatsApp para revisar y enviar el mensaje.";
+  if (contacts.length === 1) {
+    const { href, problem } = contactMessage(contacts[0]);
+    if (href) {
+      link.href = href;
+      link.hidden = false;
+      text.textContent = "Todavía no has avisado al cliente. Abre WhatsApp para revisar y enviar el mensaje.";
+    } else {
+      text.textContent = problem;
+    }
   } else {
-    text.textContent = problem;
+    text.append(`Todavía no has avisado a ${contacts.length} clientes:`);
+    const links = el("span", undefined, "contact-links");
+    for (const contact of contacts) {
+      const { href } = contactMessage(contact);
+      if (!href) continue;
+      const item = el("a", `${contact.row.time} · ${contact.row.name || "Cliente"} ↗`);
+      item.href = href;
+      item.target = "_blank";
+      item.rel = "noopener noreferrer";
+      links.append(item);
+    }
+    text.append(links);
   }
   byId("contact-notice").hidden = false;
   byId("contact-notice-title").focus();

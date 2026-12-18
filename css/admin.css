@@ -157,3 +157,8 @@ meter::-moz-meter-bar { background: var(--accent); }
 .contact-preview { margin: 0; padding: 12px 14px; border-left: 3px solid var(--accent, #A8D8F4); border-radius: 8px; background: #ffffff0d; white-space: pre-wrap; overflow-wrap: anywhere; }
 .contact-open { width: 100%; min-height: 50px; font-size: 1.05rem; }
 .contact-problem { color: #ffbfc7; }
+.contact-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line, #424345); border-radius: 10px; }
+.contact-card .contact-open { min-height: 44px; font-size: 1rem; }
+.contact-open.contact-done { background: transparent; color: var(--accent, #A8D8F4); border: 1px solid var(--accent, #A8D8F4); }
+.contact-links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+.contact-links a { color: var(--accent, #A8D8F4); font-weight: 700; }
