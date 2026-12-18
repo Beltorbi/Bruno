@@ -242,25 +242,73 @@ function clearContactNotice() {
   byId("contact-whatsapp").removeAttribute("href");
 }
 
-function showContactNotice({ row, newTime }) {
+function contactMessage({ row, newTime }) {
+  const number = whatsappNumber(row.phone);
+  if (!number) {
+    return { problem: row.phone
+      ? "El teléfono guardado no permite preparar el mensaje. Revisa el número o avisa al cliente por otra vía."
+      : "Esta cita no tiene teléfono. Si tienes otra forma de contactar con el cliente, avísale por esa vía." };
+  }
+  const when = headings.format(asDate(row.date));
+  const hello = row.name ? `Hola ${row.name}` : "Hola";
+  const booking = location.origin + "/#reservas";
+  const message = newTime
+    ? `${hello}, te escribimos desde BS BARBER. Hemos cambiado tu cita del ${when} de las ${row.time} a las ${newTime}. Si la nueva hora no te va bien, escríbenos por aquí.`
+    : `${hello}, te escribimos desde BS BARBER. Tu cita del ${when} a las ${row.time} (${row.service.name}) ha sido cancelada. Sentimos las molestias. Puedes reservar otra hora en ${booking} o escribirnos por aquí.`;
+  return { message, href: "https://wa.me/" + number + "?text=" + encodeURIComponent(message) };
+}
+
+// Justo después de cancelar o mover una cita, la misma ventana pasa a "Avisa al cliente",
+// con el mensaje a la vista y el botón de WhatsApp, para que no se pase por alto.
+function showContactInEditor(contact) {
+  const { row, newTime } = contact;
+  const { message, href, problem } = contactMessage(contact);
+  editorSubmit = null;
+  let notified = false;
+  byId("editor-title").textContent = "Avisa al cliente";
+  const description = byId("editor-context");
+  description.textContent = (newTime ? "Cita cambiada" : "Cita cancelada") +
+    ` · ${row.name || "Cliente"}` + (row.phone ? ` · ${row.phone}` : "");
+  description.hidden = false;
+  const fields = [];
+  if (href) {
+    fields.push(el("p", "Este es el mensaje que le llegará. Puedes cambiarlo en WhatsApp antes de enviarlo:", "muted"));
+    fields.push(el("blockquote", message, "contact-preview"));
+    const link = el("a", "Abrir WhatsApp y avisar ↗", "button contact-open");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.addEventListener("click", () => {
+      notified = true;
+      byId("editor-close").textContent = "Hecho";
+    });
+    fields.push(link);
+  } else {
+    fields.push(el("p", problem, "contact-problem"));
+  }
+  byId("editor-fields").replaceChildren(...fields);
+  byId("editor-error").textContent = "";
+  byId("editor-save").hidden = true;
+  const close = byId("editor-close");
+  close.textContent = href ? "Cerrar sin avisar" : "Entendido";
+  editor.addEventListener("close", () => {
+    // Si se cerró sin abrir WhatsApp, el recordatorio se queda arriba en el panel.
+    if (!notified) showContactNotice(contact);
+  }, { once: true });
+  (href ? editor.querySelector(".contact-open") : close).focus();
+}
+
+function showContactNotice(contact) {
   clearContactNotice();
   const link = byId("contact-whatsapp");
   const text = byId("contact-notice-text");
-  const number = whatsappNumber(row.phone);
-  if (number) {
-    const when = headings.format(asDate(row.date));
-    const hello = row.name ? `Hola ${row.name}` : "Hola";
-    const booking = location.origin + "/#reservas";
-    const message = newTime
-      ? `${hello}, te escribimos desde BS BARBER. Hemos cambiado tu cita del ${when} de las ${row.time} a las ${newTime}. Si la nueva hora no te va bien, escríbenos por aquí.`
-      : `${hello}, te escribimos desde BS BARBER. Tu cita del ${when} a las ${row.time} (${row.service.name}) ha sido cancelada. Sentimos las molestias. Puedes reservar otra hora en ${booking} o escribirnos por aquí.`;
-    link.href = "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
+  const { href, problem } = contactMessage(contact);
+  if (href) {
+    link.href = href;
     link.hidden = false;
-    text.textContent = "Abre WhatsApp para revisar y enviar el mensaje.";
+    text.textContent = "Todavía no has avisado al cliente. Abre WhatsApp para revisar y enviar el mensaje.";
   } else {
-    text.textContent = row.phone
-      ? "El teléfono guardado no permite preparar el mensaje. Revisa el número o avisa al cliente por otra vía."
-      : "Esta cita no tiene teléfono. Si tienes otra forma de contactar con el cliente, avísale por esa vía.";
+    text.textContent = problem;
   }
   byId("contact-notice").hidden = false;
   byId("contact-notice-title").focus();
@@ -399,6 +447,8 @@ function field(name, label, options = {}) {
 }
 
 function openEditor({ title, context = "", fields = [], action = "Guardar", submit }) {
+  byId("editor-save").hidden = false;
+  byId("editor-close").textContent = "Volver";
   byId("editor-title").textContent = title;
   const description = byId("editor-context");
   description.textContent = context;
@@ -438,7 +488,7 @@ function confirmStatus(day, row, action) {
   openEditor({
     title: cancel ? "Cancelar cita" : "Marcar como no presentado",
     context: `${row.name} · ${row.time}–${row.end}` +
-      (cancel && row.phone ? ". Al confirmar te saldrá un botón para avisarle por WhatsApp con el mensaje ya escrito." : ""),
+      (cancel ? ". Al confirmar, en esta misma ventana te saldrá el mensaje para avisarle por WhatsApp." : ""),
     action: cancel ? "Confirmar cancelación" : "Confirmar",
     submit: async () => {
       await mutateDay(day, { action, appointmentId: row.id });
@@ -581,8 +631,8 @@ byId("editor-form").addEventListener("submit", async (event) => {
   byId("editor-error").textContent = "";
   try {
     const result = await editorSubmit(Object.fromEntries(new FormData(event.currentTarget)));
-    if (editor.open) editor.close();
-    if (result?.contact) showContactNotice(result.contact);
+    if (result?.contact && editor.open) showContactInEditor(result.contact);
+    else if (editor.open) editor.close();
   } catch (error) {
     if (error.status === 401) showError(error);
     else byId("editor-error").textContent = error.message;

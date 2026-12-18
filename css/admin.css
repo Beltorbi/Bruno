@@ -154,3 +154,6 @@ meter::-moz-meter-bar { background: var(--accent); }
   td { display: grid; grid-template-columns: minmax(75px, auto) minmax(0, 1fr); gap: 8px; padding: 4px; border: 0; }
   td::before { content: attr(data-label); color: var(--muted); font-size: .85rem; }
 }
+.contact-preview { margin: 0; padding: 12px 14px; border-left: 3px solid var(--accent, #A8D8F4); border-radius: 8px; background: #ffffff0d; white-space: pre-wrap; overflow-wrap: anywhere; }
+.contact-open { width: 100%; min-height: 50px; font-size: 1.05rem; }
+.contact-problem { color: #ffbfc7; }
