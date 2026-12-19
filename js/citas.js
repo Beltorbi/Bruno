@@ -36,6 +36,15 @@ function remember(reference) {
   }
 }
 
+function forget(reference) {
+  references.delete(reference.requestId);
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([...references.values()]));
+  } catch {
+    // Nothing else to clean.
+  }
+}
+
 function privateLink({ date, requestId }) {
   const link = new URL(location.href);
   link.hash = route.slice(1) + "?date=" + date + "&key=" + requestId;
@@ -54,7 +63,11 @@ async function manage(action, reference) {
     body: JSON.stringify({ action, ...reference })
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "No se pudo consultar la cita.");
+  if (!response.ok) {
+    const error = new Error(result.error || "No se pudo consultar la cita.");
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 
@@ -109,10 +122,16 @@ async function refreshAppointments(message = "") {
   list.replaceChildren();
   byId("appointments-empty").hidden = references.size > 0;
   statusMessage.textContent = references.size ? "Consultando tus citas…" : "";
-  const entries = await Promise.allSettled([...references.values()].map(async (reference) => ({
+  const checked = [...references.values()];
+  const entries = await Promise.allSettled(checked.map(async (reference) => ({
     reference, appointment: await manage("lookup", reference)
   })));
   if (refresh !== refreshId) return;
+  // Una cita que ya no existe en la agenda (por ejemplo, datos de prueba borrados) se olvida en este navegador.
+  entries.forEach((entry, index) => {
+    if (entry.status === "rejected" && entry.reason.status === 404) forget(checked[index]);
+  });
+  byId("appointments-empty").hidden = references.size > 0;
   const results = entries.flatMap((entry) => entry.status === "fulfilled" ? [entry.value] : []);
   const timestamp = ({ appointment }) => appointment.date + "T" + appointment.time;
   results.sort((a, b) => timestamp(a).localeCompare(timestamp(b)));
@@ -120,7 +139,7 @@ async function refreshAppointments(message = "") {
   const history = results.filter(({ appointment }) => appointment.status !== "confirmed").reverse();
   appendGroup(upcoming.length === 1 ? "Próxima cita" : "Próximas citas", upcoming);
   appendGroup("Historial", history);
-  const failed = entries.filter((entry) => entry.status === "rejected");
+  const failed = entries.filter((entry) => entry.status === "rejected" && entry.reason.status !== 404);
   const fetchMessage = failed.length ? failed[0].reason.message : "";
   statusMessage.textContent = [message, fetchMessage].filter(Boolean).join(" ");
   byId("appointments-retry").hidden = failed.length === 0;
